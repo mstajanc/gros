@@ -5,20 +5,30 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 /** JSON s poľom `schemaVersion`, potom gzip. Všetko v pamäti, nič sa nezapisuje na disk. */
 object BackupCodec {
+
+    /**
+     * Najviac toľko bajtov sa rozbalí. Transakcia má v JSON asi 200 bajtov, takže limit stačí na vyše
+     * 300 000 transakcií; malý súbor, ktorý sa rozbalí na gigabajty, by inak appke minul pamäť.
+     */
+    const val MAX_JSON_BYTES = 64 * 1024 * 1024
 
     private val json = Json {
         encodeDefaults = true
         // Neznáme polia znamenajú novší alebo cudzí formát; radšej odmietnuť než potichu zahodiť dáta.
         ignoreUnknownKeys = false
     }
+
+    /** Verzia sa číta samostatne, aby sa novšia záloha s neznámymi poľami ohlásila ako novšia. */
+    @Serializable
+    private class Head(val schemaVersion: Int)
+
+    private val headJson = Json { ignoreUnknownKeys = true }
 
     fun encode(data: BackupData): ByteArray {
         val out = ByteArrayOutputStream()
@@ -30,15 +40,16 @@ object BackupCodec {
      * Rozbalí a načíta zálohu. Novšia `schemaVersion` sa odmietne; staršia by sa tu zmigrovala
      * (zatiaľ existuje len verzia 1).
      */
-    fun decode(bytes: ByteArray, currentSchemaVersion: Int): BackupData {
+    fun decode(bytes: ByteArray, currentSchemaVersion: Int, maxJsonBytes: Int = MAX_JSON_BYTES): BackupData {
         val text = try {
-            GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readBytes() }.decodeToString()
+            val content = GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readNBytes(maxJsonBytes + 1) }
+            if (content.size > maxJsonBytes) throw BackupException(BackupError.INVALID_CONTENT)
+            content.decodeToString()
         } catch (e: IOException) {
             throw BackupException(BackupError.INVALID_CONTENT, e)
         }
         try {
-            val version = json.parseToJsonElement(text).jsonObject["schemaVersion"]?.jsonPrimitive?.int
-                ?: throw BackupException(BackupError.INVALID_CONTENT)
+            val version = headJson.decodeFromString(Head.serializer(), text).schemaVersion
             if (version > currentSchemaVersion) throw BackupException(BackupError.NEWER_SCHEMA)
             if (version < 1) throw BackupException(BackupError.INVALID_CONTENT)
             return json.decodeFromString(BackupData.serializer(), text)

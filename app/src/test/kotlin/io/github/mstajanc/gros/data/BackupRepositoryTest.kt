@@ -7,6 +7,7 @@ import io.github.mstajanc.gros.data.backup.BackupSummary
 import io.github.mstajanc.gros.domain.model.Frequency
 import io.github.mstajanc.gros.domain.model.RecurringRuleDraft
 import io.github.mstajanc.gros.domain.model.TransactionType
+import java.time.Clock
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.test.runTest
@@ -15,7 +16,7 @@ import org.junit.Test
 /** Akceptačné kritérium M5: export → vymazanie dát → import vráti identické dáta. */
 class BackupRepositoryTest : DatabaseTest() {
 
-    private val backup by lazy { BackupRepository(db) }
+    private val backup by lazy { BackupRepository(db, Clock.systemDefaultZone()) }
     private val password get() = "heslo zálohy 42".toCharArray()
 
     /** Rýchle odvodenie kľúča v testoch; predvolený počet overuje BackupCryptoTest. */

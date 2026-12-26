@@ -5,6 +5,8 @@ import io.github.mstajanc.gros.domain.model.CategoryKind
 import io.github.mstajanc.gros.domain.model.Frequency
 import io.github.mstajanc.gros.domain.model.TransactionType
 import java.io.ByteArrayOutputStream
+import java.time.LocalDate
+import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -14,6 +16,8 @@ import org.junit.Test
 
 /** Formát obsahu zálohy (JSON + gzip) a jeho validácia. */
 class BackupContentTest {
+
+    private val today = LocalDate.of(2026, 12, 26)
 
     private val valid = BackupData(
         schemaVersion = 1,
@@ -37,7 +41,7 @@ class BackupContentTest {
         budgets = listOf(BackupBudget(300, 10, 20_000)),
     )
 
-    private fun invalid(data: BackupData) = assertNotNull(BackupValidator.problem(data))
+    private fun invalid(data: BackupData) = assertNotNull(BackupValidator.problem(data, today))
 
     private fun gzip(text: String): ByteArray {
         val out = ByteArrayOutputStream()
@@ -74,7 +78,7 @@ class BackupContentTest {
 
     @Test
     fun `valid backup passes`() {
-        assertNull(BackupValidator.problem(valid))
+        assertNull(BackupValidator.problem(valid, today))
     }
 
     @Test
@@ -116,5 +120,68 @@ class BackupContentTest {
         invalid(valid.copy(budgets = listOf(BackupBudget(300, 11, 20_000))))
         invalid(valid.copy(budgets = listOf(BackupBudget(300, 20, 20_000))))
         invalid(valid.copy(budgets = valid.budgets + BackupBudget(301, 10, 5_000)))
+    }
+
+    @Test
+    fun `decompressed content is limited`() {
+        val bytes = BackupCodec.encode(valid)
+        val size = GZIPInputStream(bytes.inputStream()).readBytes().size
+        assertEquals(valid, BackupCodec.decode(bytes, 1, maxJsonBytes = size))
+        assertError(BackupError.INVALID_CONTENT) { BackupCodec.decode(bytes, 1, maxJsonBytes = size - 1) }
+    }
+
+    @Test
+    fun `everything the app lets the user enter passes the limits`() {
+        val name = "x".repeat(60)
+        val rule = valid.recurringRules.first()
+        assertNull(
+            BackupValidator.problem(
+                valid.copy(
+                    accounts = valid.accounts.map { it.copy(name = name) },
+                    transactions = valid.transactions.map { it.copy(note = "x".repeat(200), date = "1900-01-01") },
+                    // Výber dátumu končí rokom 2100; ďalší výskyt môže byť o 99 rokov neskôr.
+                    recurringRules = listOf(
+                        rule.copy(name = name, interval = 99, frequency = Frequency.YEARLY, anchorDate = "2100-12-31", nextDate = "2199-12-31"),
+                    ),
+                ),
+                today,
+            ),
+        )
+    }
+
+    @Test
+    fun `overlong texts are rejected`() {
+        val long = "x".repeat(1_001)
+        invalid(valid.copy(accounts = valid.accounts.map { it.copy(name = long) }))
+        invalid(valid.copy(categories = valid.categories.map { it.copy(name = long) }))
+        invalid(valid.copy(transactions = valid.transactions.map { it.copy(note = long) }))
+        invalid(valid.copy(recurringRules = valid.recurringRules.map { it.copy(name = long) }))
+    }
+
+    @Test
+    fun `dates and intervals out of range are rejected`() {
+        val rule = valid.recurringRules.first()
+        listOf("1899-12-31", "-999999999-01-01", "+10000-01-01").forEach { date ->
+            invalid(valid.copy(transactions = valid.transactions.map { it.copy(date = date) }))
+            invalid(valid.copy(recurringRules = listOf(rule.copy(anchorDate = date))))
+            invalid(valid.copy(recurringRules = listOf(rule.copy(nextDate = date))))
+            invalid(valid.copy(recurringRules = listOf(rule.copy(endDate = date))))
+        }
+        invalid(valid.copy(recurringRules = listOf(rule.copy(interval = 100))))
+    }
+
+    @Test
+    fun `backup that would generate too many payments is rejected`() {
+        // Týždenne od roku 1900 je vyše 6 600 platieb na jedno pravidlo.
+        val old = valid.recurringRules.first().copy(frequency = Frequency.WEEKLY, anchorDate = "1900-01-01", nextDate = "1900-01-01")
+        fun rules(change: (BackupRule) -> BackupRule = { it }) = valid.copy(
+            transactions = emptyList(),
+            recurringRules = (1L..20L).map { change(old.copy(id = it)) },
+        )
+        invalid(rules())
+        // Jedno také pravidlo, pozastavené pravidlá a pravidlá s koncom sú v poriadku.
+        assertNull(BackupValidator.problem(valid.copy(transactions = emptyList(), recurringRules = listOf(old)), today))
+        assertNull(BackupValidator.problem(rules { it.copy(paused = true) }, today))
+        assertNull(BackupValidator.problem(rules { it.copy(endDate = "1901-01-01") }, today))
     }
 }

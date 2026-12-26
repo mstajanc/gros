@@ -42,6 +42,7 @@ import io.github.mstajanc.gros.domain.SlovakDates
 import io.github.mstajanc.gros.domain.SlovakText
 import io.github.mstajanc.gros.domain.model.Frequency
 import io.github.mstajanc.gros.domain.model.TransactionType
+import io.github.mstajanc.gros.domain.rules.RecurringRuleRules
 import io.github.mstajanc.gros.ui.common.AmountSheet
 import io.github.mstajanc.gros.ui.common.CenteredContent
 import io.github.mstajanc.gros.ui.common.ConfirmDialog
@@ -435,8 +436,8 @@ private fun RepeatSheet(
                 )
                 SecondaryButton(
                     "+",
-                    onClick = { count = (count + 1).coerceAtMost(99) },
-                    enabled = count < 99,
+                    onClick = { count = (count + 1).coerceAtMost(RecurringRuleRules.MAX_INTERVAL) },
+                    enabled = count < RecurringRuleRules.MAX_INTERVAL,
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.semantics { contentDescription = increase },
                 )

@@ -353,6 +353,7 @@
     <string name="backup_password">Heslo</string>
     <string name="backup_password_again">Heslo znova</string>
     <string name="backup_password_short">Heslo musí mať aspoň %1$d znakov.</string>
+    <string name="backup_password_weak">Toto heslo sa dá ľahko uhádnuť. Skús napríklad niekoľko náhodných slov.</string>
     <string name="backup_password_mismatch">Heslá sa nezhodujú.</string>
     <string name="backup_exporting">Šifrujem zálohu…</string>
     <string name="backup_exported">Záloha uložená</string>

@@ -20,6 +20,7 @@ import io.github.mstajanc.gros.domain.model.Frequency
 import io.github.mstajanc.gros.domain.model.RecurringRule
 import io.github.mstajanc.gros.domain.model.TransactionType
 import io.github.mstajanc.gros.domain.rules.InvariantViolationException
+import io.github.mstajanc.gros.domain.rules.RecurringRuleRules
 import io.github.mstajanc.gros.domain.rules.Violation
 import java.time.LocalDate
 import kotlinx.coroutines.channels.Channel
@@ -210,7 +211,7 @@ class RuleFormViewModel(private val container: AppContainer, private val handle:
     fun onCategory(id: Long) = change { it.copy(categoryId = id) }
     fun onAccount(id: Long) = change { it.copy(accountId = id, toAccountId = it.toAccountId.takeIf { to -> to != id }) }
     fun onToAccount(id: Long) = change { it.copy(toAccountId = id) }
-    fun onRepeat(frequency: Frequency, interval: Int) = change { it.copy(frequency = frequency, interval = interval.coerceIn(1, 99)) }
+    fun onRepeat(frequency: Frequency, interval: Int) = change { it.copy(frequency = frequency, interval = interval.coerceIn(1, RecurringRuleRules.MAX_INTERVAL)) }
     fun onNextDate(date: LocalDate) = change { it.copy(nextDate = date) }
     fun onEndDate(date: LocalDate?) = change { it.copy(endDate = date) }
 

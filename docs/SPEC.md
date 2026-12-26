@@ -244,7 +244,7 @@ Natívny Android v Kotline s Jetpack Compose, jeden modul `app`, žiadne proprie
 - Žiadne Google Play Services, Firebase ani iné uzavreté SDK; build musí byť kompatibilný s F-Droid.
 - Gradle Kotlin DSL, `minSdk 34`, `targetSdk` aktuálne stabilné.
 - `applicationId` sa určí v M1 a už sa nemení.
-- Podpisovanie: jeden stály keystore mimo repozitára, použitý pre každý build inštalovaný na telefón. Build podpísaný iným kľúčom sa cez existujúcu appku nenainštaluje a odinštalovanie zmaže dáta, preto pred inštaláciou nového buildu vždy export zálohy.
+- Podpisovanie: jeden stály keystore mimo repozitára, použitý pre každý release build. Ladiaci build ním podpísaný nie je a má iný `applicationId` (I3). Build podpísaný iným kľúčom sa cez existujúcu appku nenainštaluje a odinštalovanie zmaže dáta, preto pred inštaláciou nového buildu vždy export zálohy.
 - Testy bežia na JVM bez emulátora (JUnit, Robolectric pre Room a DAO); UI sa overuje ručne podľa zoznamu po každom míľniku.
 - Release build s R8. V logoch nikdy sumy, poznámky ani heslo zálohy.
 - Sumy výhradne `Long` v centoch; formátovanie na jednom mieste (`MoneyFormatter`).
@@ -266,13 +266,13 @@ Dáta neopustia zariadenie inak než ako šifrovaný súbor, ktorý používate�
 
 - Voliteľný, v Nastaveniach. `BiometricPrompt` s `BIOMETRIC_STRONG | DEVICE_CREDENTIAL`.
 - Zapnúť sa dá len vtedy, keď `BiometricManager.canAuthenticate` vráti úspech. Ak používateľ neskôr zruší zámok obrazovky zariadenia, appka sa otvorí bez overenia a zobrazí upozornenie, aby sa z nej nevymkol.
-- Zamyká sa pri studenom štarte a po 60 s na pozadí. Platí aj pre otvorenie cez widget. Pred úspešným overením sa nevykreslí žiadny obsah appky.
-- Systémový dialóg výberu súboru pri exporte a importe sa nepočíta ako pobyt na pozadí, aby zámok neprerušil rozpracovanú zálohu.
+- Zamyká sa pri studenom štarte a po 60 s na pozadí. Čas sa meria hodinami, ktoré sa v telefóne nedajú prestaviť (I2). Platí aj pre otvorenie cez widget. Pred úspešným overením sa nevykreslí žiadny obsah appky.
+- Pri systémovom dialógu výberu súboru (export a import) platí namiesto 60 s limit 5 minút, aby zámok neprerušil rozpracovanú zálohu (I1).
 - Zámok je brána v UI, nie šifrovanie databázy; v README to má byť uvedené.
 
 **Export**
 
-1. Nastavenia → Záloha → Exportovať; používateľ zadá heslo zálohy (min. 10 znakov, dvakrát). Heslo sa neukladá a appka upozorní, že bez neho sa záloha nedá obnoviť.
+1. Nastavenia → Záloha → Exportovať; používateľ zadá heslo zálohy (min. 10 znakov, dvakrát; ľahko uhádnuteľné sa odmietne, I5). Heslo sa neukladá a appka upozorní, že bez neho sa záloha nedá obnoviť.
 2. Všetkých 5 tabuliek sa serializuje do JSON s poľom `schemaVersion`, potom gzip. Nastavenia appky v zálohe nie sú. Serializácia aj šifrovanie prebehnú v pamäti; nešifrovaný obsah sa nikdy nezapisuje na disk.
 3. Šifrovanie AES-256-GCM s náhodným 12-bajtovým nonce; kľúč z hesla cez PBKDF2-HMAC-SHA256 so 600 000 iteráciami a náhodnou 16-bajtovou soľou. Hlavička súboru (magic `GROS`, verzia formátu, počet iterácií, soľ, nonce) vstupuje do šifrovania ako overené dáta (AAD).
 4. Cieľ vyberie používateľ cez systémový dialóg (`ACTION_CREATE_DOCUMENT`), predvolený názov `gros-RRRR-MM-DD.grosbak`.
@@ -281,7 +281,7 @@ Dáta neopustia zariadenie inak než ako šifrovaný súbor, ktorý používate�
 **Import**
 
 1. Výber súboru (`ACTION_OPEN_DOCUMENT`) a heslo. Nesprávne heslo alebo poškodený súbor = zrozumiteľná chyba, dáta ostávajú nedotknuté.
-2. Obsah sa pred zápisom zvaliduje (referencie medzi tabuľkami, invarianty); nevalidná záloha sa odmietne. Staršia `schemaVersion` sa zmigruje, novšia sa odmietne.
+2. Obsah sa pred zápisom zvaliduje (referencie medzi tabuľkami, invarianty, limity podľa I4); nevalidná záloha sa odmietne. Staršia `schemaVersion` sa zmigruje, novšia sa odmietne.
 3. Potvrdenie s počtom účtov a transakcií v zálohe a upozornením, že import nahradí všetky súčasné dáta a že pri staršej zálohe sa dobehnú zmeškané opakované platby.
 4. Náhrada prebehne v jednej DB transakcii. Potom sa prepočíta `noteSearch`, vynuluje posledný použitý účet a spustí generátor opakovaní.
 
@@ -343,7 +343,7 @@ Overenie (M6, 26. 11. 2026) – kde je každé kritérium dokázané; testy sú 
 | Filter účtu s prevodmi a zostatkom | `TransactionQueryTest` („account filter shows its transactions including transfers…“) |
 | Záloha | `BackupRepositoryTest` (export → vymazanie → import vráti identické dáta), `BackupCryptoTest`, `BackupContentTest` |
 | Zámok | `AppLockTest`; emulátor M5 (nič sa nevykreslí pred overením, upozornenie bez zámku obrazovky) |
-| Manifest bez siete | Úloha `verifyReleaseNoNetworkPermissions` v `app/build.gradle.kts`, beží pri každom release builde |
+| Manifest bez siete | Úloha `verifyReleaseNoNetworkPermissions` v `app/build.gradle.kts`, beží pri každom `assembleRelease` a `check` (od v1.0.1; dovtedy len pri `check`, povolenia vydaných APK sa overovali ručne) |
 | 360 dp, písmo 200 %, na šírku | Emulátor M6: všetky obrazovky pri 360 dp a 200 %, hlavné obrazovky na šírku; nadmerne široký obsah sa zoradí pod seba (`AdaptiveRow`, `ListItemLayout`) |
 | 48 dp, kontrast, TalkBack | `AccessibilityTest` (spoločné ovládacie prvky, obe témy, písmo 200 %); audit stromu prístupnosti na emulátore bez nálezu; kontrast tokenov ≥ 5 : 1 (H1) |
 | Nič mimo rozsahu | Kontrola kódu pred vydaním 1.0.0 |
@@ -469,3 +469,15 @@ Schválené Mirecom spolu s plánom M6.
 - H3 Widget sa riadi systémovou témou, nie voľbou v appke.
 - H4 README je po slovensky.
 - H5 Vydanie po M6 má verziu 1.0.0.
+
+## Rozhodnutia k 1.0.1 (26. 12. 2026)
+
+Schválené Mirecom na základe bezpečnostného auditu verzie 1.0.0.
+
+- I1 Výber súboru pri zálohe má vlastný limit zámku 5 minút. Limit platí len pre ten jeden výber.
+- I2 Zámok meria čas od zapnutia telefónu vrátane spánku (`SystemClock.elapsedRealtime`), nie hodinami telefónu.
+- I3 Ladiaci build má `applicationId` s príponou `.debug` a podpisuje ho predvolený debug kľúč. Stály kľúč podpisuje len release build.
+- I4 Import odmietne zálohu, ktorej obsah má po rozbalení nad 64 MB, dátum mimo rokov 1900 – 2999, interval nad 99, názov nad 200 alebo poznámku nad 1 000 znakov, alebo ktorej pravidlá by naraz dobehli vyše 100 000 platieb. Limity sú voľnejšie než formuláre, takže záloha z appky nimi prejde.
+- I5 Heslo novej zálohy sa odmietne, ak má menej než 5 rôznych znakov, je to číslo kratšie než 16 číslic, alebo v ňom po vynechaní bežných slov a postupností ostane menej než 6 znakov. Heslo pri importe sa takto nekontroluje.
+- I6 Build overuje SHA-256 Gradlu (`gradle-wrapper.properties`) aj všetkých stiahnutých knižníc a pluginov (`gradle/verification-metadata.xml`). Po zmene knižnice sa súčty vygenerujú znova a rozdiel sa skontroluje. Netýka sa to obrazov Androidu, ktoré si pre testy sťahuje Robolectric; do APK sa nedostanú.
+- I7 Release APK sa zostavuje až z commitu vydania, aby v ňom bol zapísaný správny commit.

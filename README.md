@@ -47,10 +47,10 @@ Ak chceš stiahnuté APK overiť ručne, odtlačok zistíš príkazom `apksigner
 
 ## Súkromie a bezpečnosť
 
-- **Žiadna sieť.** Manifest neobsahuje povolenie `INTERNET` ani `ACCESS_NETWORK_STATE`. Build to overuje automaticky.
+- **Žiadna sieť.** Manifest neobsahuje povolenie `INTERNET` ani `ACCESS_NETWORK_STATE`. Overuje sa to pri každom zostavení release APK.
 - **Žiadne systémové zálohy.** Databáza nejde do záloh Androidu (`allowBackup="false"`). Jediná kópia dát mimo telefónu je teda tvoj manuálny export.
 - **Zámok je brána v rozhraní, nie šifrovanie databázy.** So zapnutým zámkom appka:
-  - pri spustení a po minúte na pozadí vyžiada odtlačok, tvár alebo PIN telefónu;
+  - pri spustení a po minúte na pozadí vyžiada odtlačok, tvár alebo PIN telefónu (pri výbere súboru zálohy po piatich minútach);
   - nič nevykreslí pred overením;
   - zakáže snímky obrazovky a náhľad v prehľade úloh.
 
@@ -58,7 +58,7 @@ Ak chceš stiahnuté APK overiť ručne, odtlačok zistíš príkazom `apksigner
 
 ## Záloha
 
-Záloha je jeden súbor chránený heslom, ktoré si zvolíš pri exporte (aspoň 10 znakov).
+Záloha je jeden súbor chránený heslom, ktoré si zvolíš pri exporte. Musí mať aspoň 10 znakov a appka odmietne to, ktoré sa dá ľahko uhádnuť.
 
 - **Šifrovanie**: AES-256-GCM.
 - **Kľúč**: odvodený z hesla cez PBKDF2-HMAC-SHA256 so 600 000 iteráciami a náhodnou soľou.
@@ -79,6 +79,14 @@ Potrebuješ JDK 21 alebo novší a Android SDK s platformou 37.2.
 ./gradlew assembleDebug          # ladiace APK v app/build/outputs/apk/debug/
 ./gradlew testDebugUnitTest      # unit testy (Robolectric)
 ./gradlew lintRelease            # lint
+```
+
+Ladiace APK má iný názov balíka (`io.github.mstajanc.gros.debug`), takže sa nainštaluje vedľa vydanej appky a k jej dátam sa nedostane.
+
+Gradle pri zostavení overuje kontrolné súčty všetkých knižníc podľa `gradle/verification-metadata.xml`. Po zmene verzie knižnice sa súbor doplní takto:
+
+```
+./gradlew --write-verification-metadata sha256 testDebugUnitTest lintRelease assembleRelease assembleDebug
 ```
 
 Release build sa podpisuje kľúčom mimo repozitára. Cestu k súboru `keystore.properties` určuje premenná `GROS_KEYSTORE_PROPERTIES`; predvolene je to `~/.gros/keystore.properties`. Súbor obsahuje `storeFile`, `storePassword`, `keyAlias` a `keyPassword`. Bez neho sa release build nepodpíše.

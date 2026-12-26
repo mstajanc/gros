@@ -68,6 +68,9 @@ object PostingRules {
 
 object RecurringRuleRules {
 
+    /** Najväčší interval, ktorý sa dá zvoliť („každých 99 mesiacov“). */
+    const val MAX_INTERVAL = 99
+
     /**
      * Pravidlo sa dá uložiť len s názvom, sumou > 0, aktívnym účtom, kategóriou správneho druhu,
      * pri prevode s dvoma rôznymi účtami a s intervalom ≥ 1. Kategória nesmie byť archivovaná

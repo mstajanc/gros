@@ -42,7 +42,25 @@ class AppLockTest {
     }
 
     @Test
-    fun `file picker does not count as background`() {
+    fun `file picker has a longer limit than background`() {
+        lock.onEnabledChanged(true)
+        lock.unlock()
+
+        lock.beginExternalActivity()
+        lock.onBackground()
+        now += 5 * 60_000 - 1
+        lock.onForeground()
+        assertEquals(LockState.UNLOCKED, lock.state.value)
+
+        // Ďalší pobyt na pozadí sa už počíta normálne.
+        lock.onBackground()
+        now += 60_000
+        lock.onForeground()
+        assertEquals(LockState.LOCKED, lock.state.value)
+    }
+
+    @Test
+    fun `file picker left open for 5 minutes locks the app`() {
         lock.onEnabledChanged(true)
         lock.unlock()
 
@@ -50,9 +68,10 @@ class AppLockTest {
         lock.onBackground()
         now += 5 * 60_000
         lock.onForeground()
-        assertEquals(LockState.UNLOCKED, lock.state.value)
+        assertEquals(LockState.LOCKED, lock.state.value)
 
-        // Ďalší pobyt na pozadí sa už počíta normálne.
+        // Dlhší limit platí len pre ten jeden výber súboru.
+        lock.unlock()
         lock.onBackground()
         now += 60_000
         lock.onForeground()

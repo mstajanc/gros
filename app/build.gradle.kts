@@ -11,7 +11,7 @@ plugins {
 
 // Podpisovanie: jeden stály keystore mimo repozitára. Cesta a heslá sú v súbore
 // ~/.gros/keystore.properties (alebo v súbore, na ktorý ukazuje GROS_KEYSTORE_PROPERTIES).
-// Bez neho vznikne nepodpísaný release (napr. pre F-Droid) a debug podpíše predvolený debug kľúč.
+// Bez neho vznikne nepodpísaný release (napr. pre F-Droid).
 val keystorePropertiesFile: File = file(
     providers.environmentVariable("GROS_KEYSTORE_PROPERTIES").orNull
         ?: "${System.getProperty("user.home")}/.gros/keystore.properties",
@@ -48,8 +48,8 @@ android {
         minSdk = 34
         targetSdk = 37
         // Pri každom vydaní (GitHub Release pre Obtainium) sa versionCode zvýši.
-        versionCode = 8
-        versionName = "1.0.0"
+        versionCode = 9
+        versionName = "1.0.1"
     }
 
     signingConfigs {
@@ -66,7 +66,9 @@ android {
 
     buildTypes {
         debug {
-            if (hasReleaseKeystore) signingConfig = signingConfigs.getByName("gros")
+            // Ladiaci build dovoľuje čítať dáta cez USB, preto sa nesmie dať nainštalovať cez vydanú appku:
+            // má iný názov balíka a podpisuje ho predvolený debug kľúč, nikdy stály kľúč.
+            applicationIdSuffix = ".debug"
         }
         release {
             isMinifyEnabled = true
@@ -149,7 +151,7 @@ dependencies {
 
 /**
  * Akceptačné kritérium: zlúčený manifest release buildu nesmie obsahovať sieťové povolenia.
- * Úloha je súčasťou `check`.
+ * Beží pri každom zostavení release APK aj v `check`; pri nájdenom povolení build zlyhá.
  */
 abstract class VerifyNoNetworkPermissions : DefaultTask() {
     @get:InputFile
@@ -185,5 +187,7 @@ androidComponents {
             report.set(layout.buildDirectory.file("reports/permissions/${variant.name}.txt"))
         }
         tasks.named("check") { dependsOn(verify) }
+        // `assembleRelease` v tejto chvíli ešte nemusí existovať, preto sa hľadá podľa názvu.
+        tasks.matching { it.name == "assemble$variantName" }.configureEach { dependsOn(verify) }
     }
 }

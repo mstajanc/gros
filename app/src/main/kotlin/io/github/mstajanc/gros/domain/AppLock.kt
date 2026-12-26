@@ -14,10 +14,12 @@ enum class LockState {
 
 /**
  * Kedy je appka zamknutá: pri studenom štarte a po [TIMEOUT_MILLIS] na pozadí, ak je zámok zapnutý.
- * Systémový dialóg výberu súboru (záloha) sa za pobyt na pozadí nepočíta. Čistá logika bez Android API;
- * overenie (BiometricPrompt) robí rozhranie.
+ * Pri systémovom výbere súboru (záloha) platí dlhší limit [EXTERNAL_TIMEOUT_MILLIS], aby zámok
+ * neprerušil rozpracovanú zálohu. Čistá logika bez Android API; overenie (BiometricPrompt) robí rozhranie.
+ *
+ * [elapsedMillis] musia byť hodiny, ktoré idú stále dopredu a nedajú sa v telefóne prestaviť.
  */
-class AppLock(private val nowMillis: () -> Long) {
+class AppLock(private val elapsedMillis: () -> Long) {
 
     private val _state = MutableStateFlow(LockState.LOADING)
     val state: StateFlow<LockState> = _state
@@ -38,17 +40,15 @@ class AppLock(private val nowMillis: () -> Long) {
     }
 
     fun onBackground() {
-        if (!externalActivity) backgroundSince = nowMillis()
+        backgroundSince = elapsedMillis()
     }
 
     fun onForeground() {
         val since = backgroundSince
+        val timeout = if (externalActivity) EXTERNAL_TIMEOUT_MILLIS else TIMEOUT_MILLIS
         backgroundSince = null
-        if (externalActivity) {
-            externalActivity = false
-            return
-        }
-        if (enabled == true && since != null && nowMillis() - since >= TIMEOUT_MILLIS) {
+        externalActivity = false
+        if (enabled == true && since != null && elapsedMillis() - since >= timeout) {
             _state.value = LockState.LOCKED
         }
     }
@@ -80,6 +80,7 @@ class AppLock(private val nowMillis: () -> Long) {
 
     companion object {
         const val TIMEOUT_MILLIS = 60_000L
+        const val EXTERNAL_TIMEOUT_MILLIS = 5 * 60_000L
     }
 }
 

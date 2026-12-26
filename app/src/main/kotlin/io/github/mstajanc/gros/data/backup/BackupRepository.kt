@@ -9,6 +9,7 @@ import io.github.mstajanc.gros.data.db.GrosDatabase
 import io.github.mstajanc.gros.data.db.RecurringRuleEntity
 import io.github.mstajanc.gros.data.db.TransactionEntity
 import io.github.mstajanc.gros.domain.NoteNormalizer
+import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,7 +21,7 @@ data class BackupSummary(val accounts: Int, val transactions: Int)
  * Export a import šifrovanej zálohy. Serializácia aj šifrovanie prebiehajú v pamäti; zápis do
  * súboru robí volajúci cez systémový dialóg. Import nahradí všetky dáta v jednej DB transakcii.
  */
-class BackupRepository(private val db: GrosDatabase) {
+class BackupRepository(private val db: GrosDatabase, private val clock: Clock) {
 
     private val backup = db.backupDao()
 
@@ -33,7 +34,7 @@ class BackupRepository(private val db: GrosDatabase) {
     /** Dešifruje, načíta a overí zálohu; dáta v appke sa nemenia. */
     suspend fun open(file: ByteArray, password: CharArray): BackupData = withContext(Dispatchers.Default) {
         val data = BackupCodec.decode(BackupCrypto.decrypt(file, password), GrosDatabase.VERSION)
-        BackupValidator.validate(data)
+        BackupValidator.validate(data, LocalDate.now(clock))
         data
     }
 
@@ -41,7 +42,7 @@ class BackupRepository(private val db: GrosDatabase) {
 
     /** Nahradí všetky dáta obsahom zálohy; `noteSearch` sa prepočíta. Pri chybe ostane všetko po starom. */
     suspend fun restore(data: BackupData) {
-        BackupValidator.validate(data)
+        BackupValidator.validate(data, LocalDate.now(clock))
         db.withWriteTransaction {
             backup.deleteTransactions()
             backup.deleteBudgets()

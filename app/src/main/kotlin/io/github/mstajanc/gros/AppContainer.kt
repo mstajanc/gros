@@ -1,6 +1,7 @@
 package io.github.mstajanc.gros
 
 import android.content.Context
+import android.os.SystemClock
 import io.github.mstajanc.gros.data.backup.BackupData
 import io.github.mstajanc.gros.data.backup.BackupRepository
 import io.github.mstajanc.gros.data.db.GrosDatabase
@@ -42,10 +43,13 @@ class AppContainer(context: Context) {
     val reportRepository: ReportRepository by lazy { ReportRepository(database) }
     val setupRepository: SetupRepository by lazy { SetupRepository(database) }
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(appContext) }
-    val backupRepository: BackupRepository by lazy { BackupRepository(database) }
+    val backupRepository: BackupRepository by lazy { BackupRepository(database, clock) }
 
-    /** Zámok appky žije v procese, aby prežil otočenie obrazovky. */
-    val appLock = AppLock { clock.millis() }
+    /**
+     * Zámok appky žije v procese, aby prežil otočenie obrazovky. Meria čas od zapnutia telefónu
+     * (vrátane spánku), ktorý na rozdiel od [clock] zmena hodín neovplyvní.
+     */
+    val appLock = AppLock { SystemClock.elapsedRealtime() }
 
     /**
      * Import zálohy: nahradí dáta, vynuluje posledný použitý účet a spustí generátor opakovaní,

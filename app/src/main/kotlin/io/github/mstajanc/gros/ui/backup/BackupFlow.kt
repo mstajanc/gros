@@ -38,6 +38,7 @@ import io.github.mstajanc.gros.data.backup.BackupData
 import io.github.mstajanc.gros.data.backup.BackupError
 import io.github.mstajanc.gros.data.backup.BackupException
 import io.github.mstajanc.gros.data.backup.BackupSummary
+import io.github.mstajanc.gros.domain.BackupPassword
 import io.github.mstajanc.gros.ui.common.SnackbarEvent
 import io.github.mstajanc.gros.ui.common.grosViewModel
 import io.github.mstajanc.gros.ui.theme.GrosShapes
@@ -215,7 +216,7 @@ class BackupActions(val export: () -> Unit, val import: () -> Unit)
 
 /**
  * Dialógy a systémové výbery súboru toku zálohy. Pred otvorením výberu sa zámok upozorní,
- * aby sa návrat z neho nepočítal ako pobyt na pozadí.
+ * aby počas neho platil dlhší časový limit.
  */
 @Composable
 fun rememberBackupFlow(): BackupActions {
@@ -275,12 +276,12 @@ fun rememberBackupFlow(): BackupActions {
 private fun ExportPasswordDialog(onConfirm: (CharArray) -> Unit, onDismiss: () -> Unit) {
     var first by remember { mutableStateOf("") }
     var second by remember { mutableStateOf("") }
-    val longEnough = first.length >= MIN_PASSWORD_LENGTH
+    val problem = BackupPassword.problem(first)
     val matches = first == second
     PasswordDialog(
         title = stringResource(R.string.backup_export_title),
         confirmLabel = stringResource(R.string.action_continue),
-        confirmEnabled = longEnough && matches,
+        confirmEnabled = problem == null && matches,
         onConfirm = { onConfirm(first.toCharArray()) },
         onDismiss = onDismiss,
     ) {
@@ -288,7 +289,9 @@ private fun ExportPasswordDialog(onConfirm: (CharArray) -> Unit, onDismiss: () -
         PasswordField(first, { first = it }, stringResource(R.string.backup_password))
         PasswordField(second, { second = it }, stringResource(R.string.backup_password_again))
         val hint = when {
-            first.isNotEmpty() && !longEnough -> stringResource(R.string.backup_password_short, MIN_PASSWORD_LENGTH)
+            first.isNotEmpty() && problem == BackupPassword.Problem.TOO_SHORT ->
+                stringResource(R.string.backup_password_short, BackupPassword.MIN_LENGTH)
+            problem == BackupPassword.Problem.EASY_TO_GUESS -> stringResource(R.string.backup_password_weak)
             second.isNotEmpty() && !matches -> stringResource(R.string.backup_password_mismatch)
             else -> null
         }
@@ -418,5 +421,3 @@ private fun InfoDialog(
         shape = GrosShapes.cardLarge,
     )
 }
-
-private const val MIN_PASSWORD_LENGTH = 10
