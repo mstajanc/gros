@@ -67,8 +67,16 @@ class AppLock(private val elapsedMillis: () -> Long) {
     /** Zámok je zapnutý, ale zariadenie nemá zámok obrazovky: appka sa otvorila bez overenia. */
     val missingCredential: StateFlow<Boolean> = _missingCredential
 
-    /** Ak používateľ zrušil zámok obrazovky zariadenia, appka sa otvorí s upozornením, aby sa nevymkol. */
-    fun unlockWithoutCredential() {
+    /**
+     * Odomknutie cez [authenticate]. Bez overenia sa appka otvorí jedine vtedy, keď používateľ zrušil
+     * zámok obrazovky zariadenia ([deviceSecure] je `false`), aby sa nevymkol; ukáže sa upozornenie.
+     * Pri inej prekážke ostáva zamknutá a overenie sa dá skúsiť znova.
+     */
+    fun requestUnlock(deviceSecure: Boolean, authenticate: () -> Unit) {
+        if (deviceSecure) {
+            authenticate()
+            return
+        }
         if (_state.value != LockState.LOCKED) return
         _missingCredential.value = true
         _state.value = LockState.UNLOCKED

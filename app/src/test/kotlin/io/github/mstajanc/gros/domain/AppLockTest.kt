@@ -93,6 +93,28 @@ class AppLockTest {
     }
 
     @Test
+    fun `secure device always asks for authentication`() {
+        lock.onEnabledChanged(true)
+        var asked = 0
+
+        lock.requestUnlock(deviceSecure = true) { asked++ }
+        assertEquals(1, asked)
+        assertEquals(LockState.LOCKED, lock.state.value)
+        assertFalse(lock.missingCredential.value)
+    }
+
+    @Test
+    fun `device without screen lock opens with a warning`() {
+        lock.onEnabledChanged(true)
+        var asked = 0
+
+        lock.requestUnlock(deviceSecure = false) { asked++ }
+        assertEquals(0, asked)
+        assertEquals(LockState.UNLOCKED, lock.state.value)
+        assertTrue(lock.missingCredential.value)
+    }
+
+    @Test
     fun `disabled lock never locks`() {
         lock.onEnabledChanged(false)
         lock.onBackground()

@@ -37,11 +37,9 @@ fun LockScreen(lock: AppLock) {
 
     fun prompt() {
         val activity = context.findFragmentActivity() ?: return
-        if (!Biometric.isAvailable(context)) {
-            lock.unlockWithoutCredential()
-            return
+        lock.requestUnlock(Biometric.isDeviceSecure(context)) {
+            Biometric.authenticate(activity, title, onSuccess = lock::unlock)
         }
-        Biometric.authenticate(activity, title, onSuccess = lock::unlock)
     }
 
     LaunchedEffect(Unit) { prompt() }

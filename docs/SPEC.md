@@ -481,3 +481,9 @@ Schválené Mirecom na základe bezpečnostného auditu verzie 1.0.0.
 - I5 Heslo novej zálohy sa odmietne, ak má menej než 5 rôznych znakov, je to číslo kratšie než 16 číslic, alebo v ňom po vynechaní bežných slov a postupností ostane menej než 6 znakov. Heslo pri importe sa takto nekontroluje.
 - I6 Build overuje SHA-256 Gradlu (`gradle-wrapper.properties`) aj všetkých stiahnutých knižníc a pluginov (`gradle/verification-metadata.xml`). Po zmene knižnice sa súčty vygenerujú znova a rozdiel sa skontroluje. Netýka sa to obrazov Androidu, ktoré si pre testy sťahuje Robolectric; do APK sa nedostanú.
 - I7 Release APK sa zostavuje až z commitu vydania, aby v ňom bol zapísaný správny commit.
+
+## Rozhodnutie k 1.0.2 (26. 12. 2026)
+
+Schválené Mirecom.
+
+- J1 Bez overenia sa zamknutá appka otvorí jedine vtedy, keď telefón nemá nastavený zámok obrazovky (`KeyguardManager.isDeviceSecure`). Ak overenie nie je dostupné z iného dôvodu, appka ostane zamknutá a tlačidlo Odomknúť ho skúsi znova.

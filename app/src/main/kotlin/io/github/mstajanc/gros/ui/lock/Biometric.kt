@@ -1,5 +1,6 @@
 package io.github.mstajanc.gros.ui.lock
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.biometric.BiometricManager
@@ -17,6 +18,10 @@ object Biometric {
     /** Zámok sa dá použiť len vtedy, keď zariadenie vie overiť používateľa. */
     fun isAvailable(context: Context): Boolean =
         BiometricManager.from(context).canAuthenticate(AUTHENTICATORS) == BiometricManager.BIOMETRIC_SUCCESS
+
+    /** Či má telefón nastavený zámok obrazovky (PIN, vzor alebo heslo). */
+    fun isDeviceSecure(context: Context): Boolean =
+        context.getSystemService(KeyguardManager::class.java).isDeviceSecure
 
     fun authenticate(activity: FragmentActivity, title: String, onSuccess: () -> Unit, onFailure: () -> Unit = {}) {
         val prompt = BiometricPrompt(
