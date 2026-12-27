@@ -62,6 +62,32 @@ class RecurringGeneratorTest : DatabaseTest() {
     }
 
     @Test
+    fun `transfer rule writes transfers between both accounts`() = runTest {
+        val checking = account("Bežný účet")
+        val savings = account("Sporenie")
+        clock.setDate(d(2026, 10, 1))
+        rules.create(
+            RuleInput(
+                name = "Sporenie", type = TransactionType.TRANSFER, amountCents = 30_000, accountId = checking,
+                toAccountId = savings, frequency = Frequency.MONTHLY, interval = 1, nextDate = d(2026, 10, 15), endDate = null,
+            ),
+        )
+        clock.setDate(d(2026, 11, 20))
+
+        assertEquals(2, generator.run())
+
+        val written = generated()
+        assertEquals(listOf(d(2026, 10, 15), d(2026, 11, 15)), written.map { it.date })
+        written.forEach {
+            assertEquals(TransactionType.TRANSFER, it.type)
+            assertEquals(30_000, it.amountCents)
+            assertEquals(checking, it.accountId)
+            assertEquals(savings, it.toAccountId)
+            assertNull(it.categoryId)
+        }
+    }
+
+    @Test
     fun `three missed months are caught up`() = runTest {
         clock.setDate(d(2026, 8, 10))
         val ruleId = rules.create(ruleInput(nextDate = d(2026, 8, 15)))

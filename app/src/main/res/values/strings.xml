@@ -205,7 +205,6 @@
     <string name="rule_edit">Upraviť platbu</string>
     <string name="rule_name">Názov</string>
     <string name="rule_amount">Suma</string>
-    <string name="rule_type">Typ</string>
     <string name="rule_category">Kategória</string>
     <string name="rule_category_pick">Vybrať kategóriu</string>
     <string name="rule_repeat">Opakovanie</string>

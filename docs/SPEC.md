@@ -487,3 +487,9 @@ Schválené Mirecom na základe bezpečnostného auditu verzie 1.0.0.
 Schválené Mirecom.
 
 - J1 Bez overenia sa zamknutá appka otvorí jedine vtedy, keď telefón nemá nastavený zámok obrazovky (`KeyguardManager.isDeviceSecure`). Ak overenie nie je dostupné z iného dôvodu, appka ostane zamknutá a tlačidlo Odomknúť ho skúsi znova.
+
+## Rozhodnutie k 1.0.3 (27. 12. 2026)
+
+Schválené Mirecom.
+
+- K1 Formulár opakovanej platby má typ (Výdavok / Príjem / Prevod) ako prepínač navrchu, rovnako ako Nová transakcia, namiesto riadku „Typ“ z mockupu 07. Opakovaný prevod medzi účtami bol v riadku ťažko nájditeľný.

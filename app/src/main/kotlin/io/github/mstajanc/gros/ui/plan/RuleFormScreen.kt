@@ -63,7 +63,7 @@ import io.github.mstajanc.gros.ui.theme.GrosTheme
 private val TYPES = listOf(TransactionType.EXPENSE, TransactionType.INCOME, TransactionType.TRANSFER)
 private val FREQUENCIES = listOf(Frequency.WEEKLY, Frequency.MONTHLY, Frequency.YEARLY)
 
-private enum class RuleSheet { AMOUNT, TYPE, CATEGORY, ACCOUNT, TO_ACCOUNT, REPEAT, NEXT_DATE, END, END_DATE, DELETE }
+private enum class RuleSheet { AMOUNT, CATEGORY, ACCOUNT, TO_ACCOUNT, REPEAT, NEXT_DATE, END, END_DATE, DELETE }
 
 @Composable
 fun RuleFormScreen(contentPadding: PaddingValues, onClose: () -> Unit) {
@@ -95,6 +95,19 @@ fun RuleFormScreen(contentPadding: PaddingValues, onClose: () -> Unit) {
             if (!state.loaded || draft == null) return@Column
             val isTransfer = draft.type == TransactionType.TRANSFER
 
+            // Typ je navrchu ako pri Novej transakcii, aby bol opakovaný prevod hneď viditeľný (K1).
+            SegmentedControl(
+                options = listOf(
+                    stringResource(R.string.type_expense),
+                    stringResource(R.string.type_income),
+                    stringResource(R.string.type_transfer),
+                ),
+                selectedIndex = TYPES.indexOf(draft.type),
+                onSelect = { viewModel.onType(TYPES[it]) },
+                // Typ Prevod je dostupný až pri dvoch aktívnych účtoch.
+                enabled = { TYPES[it] != TransactionType.TRANSFER || state.transferAvailable },
+            )
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextFieldTile(
                     stringResource(R.string.rule_name),
@@ -116,7 +129,6 @@ fun RuleFormScreen(contentPadding: PaddingValues, onClose: () -> Unit) {
                     .background(MaterialTheme.colorScheme.surface, GrosShapes.cardLarge)
                     .padding(vertical = 4.dp),
             ) {
-                FormRow(stringResource(R.string.rule_type), typeLabel(draft.type)) { sheet = RuleSheet.TYPE }
                 if (isTransfer) {
                     FormRow(stringResource(R.string.form_from_account), state.accountName(draft.accountId).orEmpty()) {
                         sheet = RuleSheet.ACCOUNT
@@ -201,18 +213,6 @@ fun RuleFormScreen(contentPadding: PaddingValues, onClose: () -> Unit) {
             allowNegative = false,
             onConfirm = {
                 viewModel.onAmount(it)
-                sheet = null
-            },
-            onDismiss = { sheet = null },
-        )
-
-        RuleSheet.TYPE -> OptionSheet(
-            title = stringResource(R.string.rule_type),
-            options = TYPES.filter { it != TransactionType.TRANSFER || state.transferAvailable }
-                .map { SheetOption(it, typeLabel(it)) },
-            selected = draft.type,
-            onSelect = {
-                viewModel.onType(it)
                 sheet = null
             },
             onDismiss = { sheet = null },
@@ -334,15 +334,6 @@ fun RuleFormScreen(contentPadding: PaddingValues, onClose: () -> Unit) {
         )
     }
 }
-
-@Composable
-private fun typeLabel(type: TransactionType): String = stringResource(
-    when (type) {
-        TransactionType.EXPENSE -> R.string.type_expense
-        TransactionType.INCOME -> R.string.type_income
-        TransactionType.TRANSFER -> R.string.type_transfer
-    },
-)
 
 /** Riadok karty podľa mockupu 07: popis vľavo, hodnota vpravo, celý riadok je ťukací. */
 @Composable
