@@ -1,5 +1,6 @@
 package io.github.mstajanc.gros.data.backup
 
+import io.github.mstajanc.gros.domain.AccountBadges
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -37,8 +38,7 @@ object BackupCodec {
     }
 
     /**
-     * Rozbalí a načíta zálohu. Novšia `schemaVersion` sa odmietne; staršia by sa tu zmigrovala
-     * (zatiaľ existuje len verzia 1).
+     * Rozbalí a načíta zálohu. Novšia `schemaVersion` sa odmietne, staršia sa zmigruje na súčasnú.
      */
     fun decode(bytes: ByteArray, currentSchemaVersion: Int, maxJsonBytes: Int = MAX_JSON_BYTES): BackupData {
         val text = try {
@@ -52,11 +52,24 @@ object BackupCodec {
             val version = headJson.decodeFromString(Head.serializer(), text).schemaVersion
             if (version > currentSchemaVersion) throw BackupException(BackupError.NEWER_SCHEMA)
             if (version < 1) throw BackupException(BackupError.INVALID_CONTENT)
-            return json.decodeFromString(BackupData.serializer(), text)
+            return migrate(json.decodeFromString(BackupData.serializer(), text))
         } catch (e: SerializationException) {
             throw BackupException(BackupError.INVALID_CONTENT, e)
         } catch (e: IllegalArgumentException) {
             throw BackupException(BackupError.INVALID_CONTENT, e)
         }
+    }
+
+    /** 1 → 2: účty dostanú automatický štítok, rovnako ako pri migrácii databázy. */
+    private fun migrate(data: BackupData): BackupData {
+        if (data.schemaVersion >= 2) return data
+        val ordered = data.accounts.sortedWith(compareBy({ it.sortOrder }, { it.id }))
+        val badges = AccountBadges.defaults(ordered.map { it.name to it.type })
+        return data.copy(
+            schemaVersion = 2,
+            accounts = ordered.zip(badges) { account, badge ->
+                account.copy(badgeText = badge.text, badgeColor = badge.color, badgeImage = null)
+            },
+        )
     }
 }

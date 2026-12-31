@@ -42,6 +42,7 @@ fun TextFieldTile(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     maxLength: Int = 60,
+    limit: (String) -> String = { it.take(maxLength) },
 ) {
     val focusManager = LocalFocusManager.current
     Column(
@@ -56,7 +57,7 @@ fun TextFieldTile(
             value = value,
             onValueChange = onValueChange,
             label = label,
-            maxLength = maxLength,
+            limit = limit,
             modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
@@ -93,6 +94,7 @@ fun GrosTextField(
     label: String,
     modifier: Modifier = Modifier,
     maxLength: Int = 60,
+    limit: (String) -> String = { it.take(maxLength) },
     textStyle: TextStyle = MaterialTheme.typography.titleMedium,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
@@ -103,7 +105,7 @@ fun GrosTextField(
     BasicTextField(
         value = text,
         onValueChange = { changed ->
-            text = changed.take(maxLength)
+            text = limit(changed)
             onValueChange(text)
         },
         modifier = modifier.semantics { contentDescription = label },

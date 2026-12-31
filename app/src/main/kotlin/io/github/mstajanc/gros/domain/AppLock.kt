@@ -14,8 +14,8 @@ enum class LockState {
 
 /**
  * Kedy je appka zamknutá: pri studenom štarte a po [TIMEOUT_MILLIS] na pozadí, ak je zámok zapnutý.
- * Pri systémovom výbere súboru (záloha) platí dlhší limit [EXTERNAL_TIMEOUT_MILLIS], aby zámok
- * neprerušil rozpracovanú zálohu. Čistá logika bez Android API; overenie (BiometricPrompt) robí rozhranie.
+ * Pri systémovom výbere súboru (záloha, obrázok účtu) platí dlhší limit [EXTERNAL_TIMEOUT_MILLIS], aby
+ * zámok neprerušil rozpracovanú prácu. Čistá logika bez Android API; overenie (BiometricPrompt) robí rozhranie.
  *
  * [elapsedMillis] musia byť hodiny, ktoré idú stále dopredu a nedajú sa v telefóne prestaviť.
  */
@@ -53,9 +53,17 @@ class AppLock(private val elapsedMillis: () -> Long) {
         }
     }
 
-    /** Volá sa tesne pred otvorením systémového výberu súboru (export a import zálohy). */
+    /** Volá sa tesne pred otvorením systémového výberu (export a import zálohy, obrázok účtu). */
     fun beginExternalActivity() {
         externalActivity = true
+    }
+
+    /**
+     * Volá sa po návrate z výberu obrázka. Ten sa otvára ako panel nad appkou, takže appka nemusí
+     * prejsť cez pozadie a dlhší limit by inak ostal platiť aj pre najbližší skutočný odchod z nej.
+     */
+    fun endExternalActivity() {
+        externalActivity = false
     }
 
     fun unlock() {

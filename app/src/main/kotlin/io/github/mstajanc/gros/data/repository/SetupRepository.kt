@@ -4,6 +4,7 @@ import androidx.room3.withWriteTransaction
 import io.github.mstajanc.gros.data.db.AccountEntity
 import io.github.mstajanc.gros.data.db.CategoryEntity
 import io.github.mstajanc.gros.data.db.GrosDatabase
+import io.github.mstajanc.gros.domain.AccountBadges
 import io.github.mstajanc.gros.domain.model.AccountType
 import io.github.mstajanc.gros.domain.model.CategoryKind
 import io.github.mstajanc.gros.domain.rules.AccountRules
@@ -42,6 +43,7 @@ class SetupRepository(private val db: GrosDatabase) {
                 }
             }
 
+            val badges = AccountBadges.defaults(accounts.map { it.name to it.type })
             accounts.forEachIndexed { index, account ->
                 AccountRules.validateName(account.name).throwIfViolated()
                 AccountRules.validateEnteredBalance(account.openingBalanceCents).throwIfViolated()
@@ -53,6 +55,9 @@ class SetupRepository(private val db: GrosDatabase) {
                         includeInTotal = account.includeInTotal,
                         archived = false,
                         sortOrder = index,
+                        badgeText = badges[index].text,
+                        badgeColor = badges[index].color,
+                        badgeImage = null,
                     ),
                 )
             }

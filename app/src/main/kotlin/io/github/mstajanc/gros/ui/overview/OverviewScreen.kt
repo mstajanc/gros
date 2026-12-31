@@ -4,15 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -21,12 +19,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +45,8 @@ import io.github.mstajanc.gros.domain.TotalBalance
 import io.github.mstajanc.gros.domain.TransactionFilter
 import io.github.mstajanc.gros.domain.TransactionList
 import io.github.mstajanc.gros.domain.model.Transaction
+import io.github.mstajanc.gros.ui.common.AccountBadgeView
+import io.github.mstajanc.gros.ui.common.AdaptiveGrid
 import io.github.mstajanc.gros.ui.common.AmountText
 import io.github.mstajanc.gros.ui.common.CenteredContent
 import io.github.mstajanc.gros.ui.common.GrosCard
@@ -54,8 +56,7 @@ import io.github.mstajanc.gros.ui.common.CircleIconButton
 import io.github.mstajanc.gros.ui.common.ScreenHeader
 import io.github.mstajanc.gros.ui.common.ScreenPadding
 import io.github.mstajanc.gros.ui.common.SecondaryButton
-import io.github.mstajanc.gros.ui.common.AdaptiveRow
-import io.github.mstajanc.gros.ui.common.SummaryTile
+import io.github.mstajanc.gros.ui.common.DayHeader
 import io.github.mstajanc.gros.ui.common.TransactionRow
 import io.github.mstajanc.gros.ui.common.accountsOfText
 import io.github.mstajanc.gros.ui.common.grosViewModel
@@ -70,6 +71,10 @@ import kotlinx.coroutines.flow.stateIn
 
 /** Počet posledných transakcií na Prehľade. */
 private const val RECENT_COUNT = 5
+
+/** Pri viac ako [MAX_ACCOUNTS] účtoch ukáže Prehľad prvých [FEWER_ACCOUNTS] a tlačidlo Všetky účty. */
+private const val MAX_ACCOUNTS = 8
+private const val FEWER_ACCOUNTS = 6
 
 data class OverviewState(
     val loaded: Boolean = false,
@@ -139,7 +144,6 @@ fun OverviewScreen(
 ) {
     val viewModel = grosViewModel { container, _ -> OverviewViewModel(container) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val monthName = SlovakDates.monthName(YearMonth.from(state.today))
 
     CenteredContent(modifier = Modifier.padding(contentPadding)) {
         Column(
@@ -152,59 +156,22 @@ fun OverviewScreen(
             if (!state.loaded) return@Column
             state.reminder?.let { BackupBar(it, onBackup = onSettings) }
 
-            GrosCard(modifier = Modifier.padding(horizontal = ScreenPadding), large = true) {
-                Text(
-                    stringResource(
-                        R.string.overview_total,
-                        accountsOfText(state.total.includedCount, state.total.activeCount),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                AmountText(
-                    MoneyFormatter.format(state.total.totalCents),
-                    style = MaterialTheme.typography.displayMedium,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
-                )
-                AdaptiveRow {
-                    SummaryTile(
-                        label = stringResource(R.string.overview_income, monthName),
-                        amount = MoneyFormatter.format(state.month.incomeCents, SignDisplay.ALWAYS),
-                        amountColor = MaterialTheme.colorScheme.primary,
-                    )
-                    SummaryTile(
-                        label = stringResource(R.string.overview_expenses, monthName),
-                        amount = MoneyFormatter.format(-state.month.expenseCents),
-                        amountColor = GrosTheme.colors.expense,
-                    )
-                }
-            }
+            TotalCard(state)
 
-            SectionHeader(stringResource(R.string.overview_accounts), stringResource(R.string.overview_manage), onManageAccounts)
-            // Vodorovne posuvný pruh všetkých nearchivovaných účtov; účty mimo súčtu sú stlmené.
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = ScreenPadding),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(state.accounts, key = { it.account.id }) { balance ->
-                    Column(
-                        modifier = Modifier
-                            .widthIn(min = 132.dp)
-                            .heightIn(min = 64.dp)
-                            .clip(GrosShapes.cardMedium)
-                            .background(MaterialTheme.colorScheme.surface)
-                            .clickable(role = Role.Button) { onAccount(balance.account.id) }
-                            .alpha(if (balance.account.includeInTotal) 1f else 0.6f)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            balance.account.name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        AmountText(MoneyFormatter.format(balance.balanceCents))
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(stringResource(R.string.overview_accounts), stringResource(R.string.overview_manage), onManageAccounts)
+                val all = state.accounts
+                val shown = if (all.size > MAX_ACCOUNTS) all.take(FEWER_ACCOUNTS) else all
+                AdaptiveGrid(modifier = Modifier.padding(horizontal = ScreenPadding)) {
+                    shown.forEach { balance -> AccountTile(balance, onClick = { onAccount(balance.account.id) }) }
+                }
+                if (shown.size < all.size) {
+                    SecondaryButton(
+                        stringResource(R.string.overview_all_accounts),
+                        onClick = onManageAccounts,
+                        modifier = Modifier.padding(horizontal = ScreenPadding).fillMaxWidth(),
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    )
                 }
             }
 
@@ -218,16 +185,90 @@ fun OverviewScreen(
                         modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp),
                     )
                 }
-                state.recent.forEach { transaction ->
-                    TransactionRow(
-                        transaction = transaction,
-                        lookup = state.lookup,
-                        style = RowStyle.OVERVIEW,
-                        today = state.today,
-                        accountFilterId = null,
-                        onClick = { onEdit(transaction.id) },
-                    )
+                // Bez súčtu dňa: Prehľad ukazuje len posledné transakcie, deň v ňom nemusí byť celý.
+                TransactionList.groupByDay(state.recent).forEach { group ->
+                    DayHeader(group.date, state.today)
+                    group.transactions.forEach { transaction ->
+                        TransactionRow(
+                            transaction = transaction,
+                            lookup = state.lookup,
+                            style = RowStyle.LIST,
+                            accountFilterId = null,
+                            onClick = { onEdit(transaction.id) },
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+/** „Spolu“ a pod ním v jednom riadku príjmy a výdavky mesiaca. */
+@Composable
+private fun TotalCard(state: OverviewState) {
+    val month = SlovakDates.monthName(YearMonth.from(state.today))
+    val income = MoneyFormatter.format(state.month.incomeCents, SignDisplay.ALWAYS)
+    val expenses = MoneyFormatter.format(-state.month.expenseCents)
+    GrosCard(modifier = Modifier.padding(horizontal = ScreenPadding)) {
+        Text(
+            stringResource(
+                R.string.overview_total,
+                accountsOfText(state.total.includedCount, state.total.activeCount),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AmountText(MoneyFormatter.format(state.total.totalCents), style = MaterialTheme.typography.displaySmall)
+        // TalkBack prečíta aj to, čo zrakom rozlíši farba a znamienko.
+        val spoken = stringResource(R.string.overview_income, month) + " " + income + ", " +
+            stringResource(R.string.overview_expenses, month) + " " + expenses
+        FlowRow(
+            modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics { text = AnnotatedString(spoken) },
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                month.replaceFirstChar { it.uppercaseChar() },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            AmountText(income, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            AmountText(expenses, style = MaterialTheme.typography.titleSmall, color = GrosTheme.colors.expense)
+        }
+    }
+}
+
+/** Účet v mriežke: štítok alebo obrázok, názov a zostatok. Účet mimo súčtu to má napísané. */
+@Composable
+private fun AccountTile(balance: AccountBalance, onClick: () -> Unit) {
+    val included = balance.account.includeInTotal
+    Row(
+        modifier = Modifier
+            .heightIn(min = 60.dp)
+            .clip(GrosShapes.cardMedium)
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AccountBadgeView(balance.account.badge, size = 34.dp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                balance.account.name,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            AmountText(
+                MoneyFormatter.format(balance.balanceCents),
+                style = MaterialTheme.typography.titleSmall,
+                color = if (included) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!included) {
+                Text(
+                    stringResource(R.string.accounts_out_of_total),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

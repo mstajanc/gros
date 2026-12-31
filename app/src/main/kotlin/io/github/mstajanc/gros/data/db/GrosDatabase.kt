@@ -7,6 +7,7 @@ import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import io.github.mstajanc.gros.domain.model.AccountImage
 import java.time.LocalDate
 
 /** `LocalDate` sa ukladá ako ISO text `RRRR-MM-DD`, ktorý sa dá porovnávať aj radiť ako text. */
@@ -16,6 +17,12 @@ object Converters {
 
     @ColumnTypeConverter
     fun textToLocalDate(text: String?): LocalDate? = text?.let(LocalDate::parse)
+
+    @ColumnTypeConverter
+    fun accountImageToBytes(image: AccountImage?): ByteArray? = image?.bytes
+
+    @ColumnTypeConverter
+    fun bytesToAccountImage(bytes: ByteArray?): AccountImage? = bytes?.let(::AccountImage)
 }
 
 @Database(
@@ -42,7 +49,7 @@ abstract class GrosDatabase : RoomDatabase() {
         const val NAME = "gros.db"
 
         /** Verzia schémy; každé zvýšenie potrebuje migráciu a test. */
-        const val VERSION = 1
+        const val VERSION = 2
 
         /**
          * Databáza v súkromnom úložisku appky nad systémovým SQLite (bez pribalenej natívnej knižnice).
@@ -51,6 +58,7 @@ abstract class GrosDatabase : RoomDatabase() {
         fun create(context: Context): GrosDatabase =
             Room.databaseBuilder<GrosDatabase>(context.applicationContext, NAME)
                 .setDriver(AndroidSQLiteDriver())
+                .addMigrations(MIGRATION_1_2)
                 .build()
     }
 }

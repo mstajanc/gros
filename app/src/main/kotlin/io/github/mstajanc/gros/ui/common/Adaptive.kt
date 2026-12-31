@@ -43,6 +43,34 @@ fun AdaptiveRow(modifier: Modifier = Modifier, spacing: Dp = 8.dp, content: @Com
 }
 
 /**
+ * Mriežka rovnako širokých dlaždíc. Keď sa najdlhšie slovo alebo suma niektorej dlaždice do stĺpca
+ * nezmestí, všetky idú pod seba na celú šírku. Dlaždice v jednom riadku sú rovnako vysoké.
+ */
+@Composable
+fun AdaptiveGrid(modifier: Modifier = Modifier, columns: Int = 2, spacing: Dp = 8.dp, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val gap = spacing.roundToPx()
+        val width = constraints.maxWidth
+        val narrow = (width - gap * (columns - 1)) / columns
+        val fits = measurables.all { it.minIntrinsicWidth(Constraints.Infinity) <= narrow }
+        val count = if (fits) columns else 1
+        val cell = if (fits) narrow else width
+        val rows = measurables.chunked(count).map { row ->
+            val height = row.maxOf { it.minIntrinsicHeight(cell) }
+            row.map { it.measure(Constraints(minWidth = cell, maxWidth = cell, minHeight = height)) }
+        }
+        val heights = rows.map { row -> row.maxOf { it.height } }
+        layout(width, heights.sum() + gap * (rows.size - 1).coerceAtLeast(0)) {
+            var y = 0
+            rows.forEachIndexed { index, row ->
+                row.forEachIndexed { column, placeable -> placeable.placeRelative(column * (cell + gap), y) }
+                y += heights[index] + gap
+            }
+        }
+    }
+}
+
+/**
  * Riadok zoznamu: ikona, text a suma vpravo. Keby na text ostalo menej ako [minContentFraction]
  * šírky, suma sa presunie pod text (zarovnaná vpravo), takže sa názvy nelámu po písmenách.
  */

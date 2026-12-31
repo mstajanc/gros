@@ -29,6 +29,11 @@ data class BackupAccount(
     val includeInTotal: Boolean,
     val archived: Boolean,
     val sortOrder: Int,
+    /** Štítok pribudol v schéme 2; zálohe verzie 1 ho doplní [BackupCodec]. */
+    val badgeText: String = "",
+    val badgeColor: Int = 0,
+    /** Obrázok účtu v Base64. */
+    val badgeImage: String? = null,
 )
 
 @Serializable

@@ -19,7 +19,7 @@ MVP obsahuje 10 funkcií; všetko ostatné je zámerne vynechané a Claude Code 
 
 **V MVP**
 
-1. **Účty** – názov, typ (bežný, hotovosť, sporenie, investície, iný), počiatočný stav, prepínač „V súčte“, oprava zostatku, archivácia.
+1. **Účty** – názov, typ (bežný, hotovosť, sporenie, investície, iný), počiatočný stav, prepínač „V súčte“, oprava zostatku, archivácia, štítok (1 – 3 znaky a farba) a nepovinný vlastný obrázok (L1, L3).
 2. **Transakcie** – výdavok, príjem, prevod medzi účtami. Úprava všetkých polí vrátane typu, zmazanie s potvrdením a možnosťou Späť (snackbar 5 s). Poznámka našepkáva z predošlých zápisov.
 3. **Zoznam transakcií** – zoskupený po dňoch, filter podľa účtu, kategórie a obdobia, hľadanie v poznámke, súčet nad výsledkom.
 4. **Kategórie** – dve úrovne (hlavná kategória a jej podkategórie, napr. Auto → Tankovanie, Servis), osobitne výdavkové a príjmové, názov + farba. Vytvorenie, premenovanie, presun, zlúčenie dvoch kategórií, archivácia. Podrobnosti v sekcii Biznis pravidlá – Podkategórie.
@@ -48,7 +48,7 @@ Päť tabuliek v Room; zostatky sa nikdy neukladajú, vždy sa počítajú z tra
 
 | Entita | Polia | Poznámka |
 | --- | --- | --- |
-| `Account` | id, name, type, openingBalanceCents, includeInTotal, archived, sortOrder | type: CHECKING, CASH, SAVINGS, INVESTMENT, OTHER |
+| `Account` | id, name, type, openingBalanceCents, includeInTotal, archived, sortOrder, badgeText, badgeColor, badgeImage? | type: CHECKING, CASH, SAVINGS, INVESTMENT, OTHER; badgeText 1 – 3 znaky, badgeColor index do palety kategórií, badgeImage zmenšený obrázok (najviac 256 kB); polia `badge…` od schémy v2 |
 | `Category` | id, parentId?, name, kind, color, archived, sortOrder | kind: EXPENSE alebo INCOME; parentId = null je hlavná kategória, inak podkategória; sortOrder platí v rámci rodiča |
 | `Transaction` | id, type, amountCents, date, accountId, toAccountId?, categoryId?, note?, noteSearch?, recurringRuleId?, createdAt, updatedAt | type: EXPENSE, INCOME, TRANSFER; amountCents > 0 |
 | `RecurringRule` | id, name, type, amountCents, accountId, toAccountId?, categoryId?, frequency, interval, anchorDate, nextDate, endDate?, paused | frequency: WEEKLY, MONTHLY, YEARLY; interval ≥ 1 (každých N periód); name sa zapíše ako poznámka vygenerovanej transakcie |
@@ -85,10 +85,10 @@ Spodná lišta má 4 záložky a stredové tlačidlo +: Prehľad · Transakcie �
 
 | Obrazovka | Obsah | Akcie |
 | --- | --- | --- |
-| Prehľad | Súčet účtov „V súčte“, príjmy a výdavky aktuálneho mesiaca, účty, posledných 5 transakcií | Ťuknutie na transakciu = úprava; „Všetky“ = zoznam transakcií; ťuknutie na účet = jeho pohyby |
+| Prehľad | Súčet účtov „V súčte“, príjmy a výdavky aktuálneho mesiaca, účty v mriežke so štítkami, posledných 5 transakcií po dňoch | Ťuknutie na transakciu = úprava; „Všetky“ = zoznam transakcií; ťuknutie na účet = jeho pohyby |
 | Zoznam transakcií | Transakcie po dňoch, filter účet / kategória / obdobie, hľadanie, súčet nad výsledkom | Úprava, potiahnutie = zmazanie s potvrdením a Späť |
 | Nová / úprava transakcie | Typ, suma, kategória, účet, dátum, poznámka | Uložiť; pri úprave aj Zmazať a Duplikovať |
-| Účty | Zoznam účtov so zostatkom a prepínačom „V súčte“ | Ťuknutie = pohyby účtu; ceruzka = úprava, oprava zostatku, archivácia; pridať účet; prevod |
+| Účty | Zoznam účtov so štítkom, zostatkom a prepínačom „V súčte“ | Ťuknutie = pohyby účtu; ceruzka = úprava, štítok a obrázok, oprava zostatku, archivácia; pridať účet; prevod |
 | Plán – Opakované | Pravidlá s ďalším dátumom, súhrn prepočítaný na mesiac | Pridať, upraviť, pozastaviť, zmazať |
 | Plán – Rozpočty | Limit, čerpanie a zostatok na kategóriu | Pridať, upraviť limit, zmazať |
 | Reporty | Mesiac alebo rok: bilancia, príjmy, výdavky, hlavné kategórie zoradené od najväčšej (súčet vrátane podkategórií) | Ťuknutie na kategóriu bez podkategórií = zoznam jej transakcií; s podkategóriami = rozbalenie rozpisu po podkategóriách |
@@ -136,7 +136,7 @@ Mockup je kreslený pre jednu veľkosť (390 × 844 px); appka sa musí prispôs
 | Na šírku | Podporované bez vlastného rozloženia; orientácia sa nezamyká |
 | Tablet a rozložený foldable (šírka ≥ 600 dp) | Obsah vycentrovaný s max. šírkou 600 dp; dvojpanelové rozloženie nie je v MVP |
 | Systémové lišty | Edge-to-edge s `WindowInsets`; funguje s gestami aj s 3-tlačidlovou navigáciou |
-| Prehľad – účty | Vodorovne posuvný pruh všetkých nearchivovaných účtov; účty mimo súčtu sú stlmené |
+| Prehľad – účty | Mriežka po dvoch bez posúvania do strán; keď sa suma alebo slovo do stĺpca nezmestí, dlaždice idú pod seba. Nad 8 účtov sa ukáže prvých 6 a tlačidlo „Všetky účty“. Účty mimo súčtu majú popis „Mimo súčtu“ (L2) |
 
 ## Dizajnové tokeny
 
@@ -267,7 +267,7 @@ Dáta neopustia zariadenie inak než ako šifrovaný súbor, ktorý používate�
 - Voliteľný, v Nastaveniach. `BiometricPrompt` s `BIOMETRIC_STRONG | DEVICE_CREDENTIAL`.
 - Zapnúť sa dá len vtedy, keď `BiometricManager.canAuthenticate` vráti úspech. Ak používateľ neskôr zruší zámok obrazovky zariadenia, appka sa otvorí bez overenia a zobrazí upozornenie, aby sa z nej nevymkol.
 - Zamyká sa pri studenom štarte a po 60 s na pozadí. Čas sa meria hodinami, ktoré sa v telefóne nedajú prestaviť (I2). Platí aj pre otvorenie cez widget. Pred úspešným overením sa nevykreslí žiadny obsah appky.
-- Pri systémovom dialógu výberu súboru (export a import) platí namiesto 60 s limit 5 minút, aby zámok neprerušil rozpracovanú zálohu (I1).
+- Pri systémovom výbere súboru (export a import) a obrázka účtu platí namiesto 60 s limit 5 minút, aby zámok neprerušil rozpracovanú zálohu (I1).
 - Zámok je brána v UI, nie šifrovanie databázy; v README to má byť uvedené.
 
 **Export**
@@ -281,7 +281,7 @@ Dáta neopustia zariadenie inak než ako šifrovaný súbor, ktorý používate�
 **Import**
 
 1. Výber súboru (`ACTION_OPEN_DOCUMENT`) a heslo. Nesprávne heslo alebo poškodený súbor = zrozumiteľná chyba, dáta ostávajú nedotknuté.
-2. Obsah sa pred zápisom zvaliduje (referencie medzi tabuľkami, invarianty, limity podľa I4); nevalidná záloha sa odmietne. Staršia `schemaVersion` sa zmigruje, novšia sa odmietne.
+2. Obsah sa pred zápisom zvaliduje (referencie medzi tabuľkami, invarianty, limity podľa I4); nevalidná záloha sa odmietne. Staršia `schemaVersion` sa zmigruje (verzii 1 sa doplnia štítky účtov), novšia sa odmietne.
 3. Potvrdenie s počtom účtov a transakcií v zálohe a upozornením, že import nahradí všetky súčasné dáta a že pri staršej zálohe sa dobehnú zmeškané opakované platby.
 4. Náhrada prebehne v jednej DB transakcii. Potom sa prepočíta `noteSearch`, vynuluje posledný použitý účet a spustí generátor opakovaní.
 
@@ -493,3 +493,14 @@ Schválené Mirecom.
 Schválené Mirecom.
 
 - K1 Formulár opakovanej platby má typ (Výdavok / Príjem / Prevod) ako prepínač navrchu, rovnako ako Nová transakcia, namiesto riadku „Typ“ z mockupu 07. Opakovaný prevod medzi účtami bol v riadku ťažko nájditeľný.
+
+## Rozhodnutia k 1.1.0 (31. 12. 2026)
+
+Schválené Mirecom po prvých týždňoch používania.
+
+- L1 Každý účet má štítok: 1 – 3 znaky a farbu z palety kategórií. Ukazuje sa na Prehľade, v zozname účtov, pri výbere účtu, pri transakciách a pri opakovaných platbách; pri prevode „odkiaľ → kam“. Účty bez vlastného štítka ho dostanú automaticky podľa názvu (hotovosť „€“), v novej databáze, pri migrácii aj pri obnove staršej zálohy rovnako.
+- L2 Prehľad: nižšia horná karta (Spolu a jeden riadok s príjmami a výdavkami mesiaca), účty v mriežke po dvoch, transakcie po dňoch aj s poznámkou. Denný súčet na Prehľade nie je, lebo deň v ňom nemusí byť celý.
+- L3 Účet môže mať vlastný obrázok, napríklad logo banky, ktorý si používateľ vyberie z telefónu cez systémový výber fotiek (bez povolenia). Appka ho zmenší na najviac 192 px a znova zakóduje, takže sa neuložia ani údaje o fotke. Obrázok je v databáze a v zálohe. Pri transakciách a vo formulároch ostávajú znaky a farba. Logá bánk appka nepribaľuje (ochranné známky) ani nesťahuje (nemá internet). Fotky bločkov ostávajú mimo rozsahu.
+- L4 Schéma v2 pridáva do `accounts` stĺpce `badgeText`, `badgeColor` a `badgeImage`; prvá migrácia, test `MigrationTest`.
+- L5 Dlhší limit zámku (I1) sa po návrate z výberu obrázka hneď ruší. Výber fotiek sa otvára ako panel nad appkou, takže appka nemusí prejsť cez pozadie a limit by inak ostal platiť pre najbližší odchod z nej.
+- L6 Pole názvu účtu dovolí najviac 40 znakov, rovnako ako kontrola pri ukladaní. Dlhší názov sa dovtedy bez hlásenia neuložil.

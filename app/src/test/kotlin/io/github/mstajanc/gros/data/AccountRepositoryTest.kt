@@ -1,5 +1,7 @@
 package io.github.mstajanc.gros.data
 
+import io.github.mstajanc.gros.domain.model.AccountImage
+import io.github.mstajanc.gros.domain.model.AccountBadge
 import io.github.mstajanc.gros.data.db.toDomain
 import io.github.mstajanc.gros.domain.BalanceCalculator
 import io.github.mstajanc.gros.domain.Money
@@ -241,5 +243,27 @@ class AccountRepositoryTest : DatabaseTest() {
         accounts.reorder(listOf(c, a, b))
 
         assertEquals(listOf(c, a, b), accounts.observeAccounts().first().map { it.id })
+    }
+
+    @Test
+    fun `new account gets a badge and an edit without one keeps it`() = runTest {
+        val first = account("Bežný účet")
+        val second = account("Bežný účet Tatra")
+        assertEquals(AccountBadge("BÚ", 0), accounts.get(first)!!.badge)
+        assertEquals(AccountBadge("BT", 1), accounts.get(second)!!.badge)
+
+        val own = AccountBadge("TB", 4, AccountImage(byteArrayOf(1, 2, 3)))
+        accounts.update(first, "Tatra", AccountType.CHECKING, includeInTotal = true, badge = own)
+        accounts.update(first, "Tatra banka", AccountType.CHECKING, includeInTotal = false)
+        assertEquals(own, accounts.get(first)!!.badge)
+    }
+
+    @Test
+    fun `invalid badge is rejected without a change`() = runTest {
+        val id = account("Bežný účet")
+        assertViolation(Violation.BADGE_TEXT_INVALID) {
+            accounts.update(id, "Iný", AccountType.CASH, includeInTotal = true, badge = AccountBadge("DLHÝ", 0))
+        }
+        assertEquals("Bežný účet", accounts.get(id)!!.name)
     }
 }

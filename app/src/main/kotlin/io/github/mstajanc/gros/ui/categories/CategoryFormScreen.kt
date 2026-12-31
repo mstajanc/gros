@@ -1,18 +1,12 @@
 package io.github.mstajanc.gros.ui.categories
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,12 +16,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -45,8 +35,8 @@ import io.github.mstajanc.gros.domain.rules.InvariantViolationException
 import io.github.mstajanc.gros.domain.rules.Violation
 import io.github.mstajanc.gros.ui.common.CenteredContent
 import io.github.mstajanc.gros.ui.common.ConfirmDialog
-import io.github.mstajanc.gros.ui.common.GrosIcon
 import io.github.mstajanc.gros.ui.common.OptionSheet
+import io.github.mstajanc.gros.ui.common.PaletteColorPicker
 import io.github.mstajanc.gros.ui.common.PrimaryButton
 import io.github.mstajanc.gros.ui.common.ReorderableColumn
 import io.github.mstajanc.gros.ui.common.ScreenHeader
@@ -55,7 +45,6 @@ import io.github.mstajanc.gros.ui.common.SecondaryButton
 import io.github.mstajanc.gros.ui.common.SheetOption
 import io.github.mstajanc.gros.ui.common.TextFieldTile
 import io.github.mstajanc.gros.ui.common.grosViewModel
-import io.github.mstajanc.gros.ui.theme.GrosShapes
 import io.github.mstajanc.gros.ui.theme.GrosTheme
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -328,7 +317,7 @@ fun CategoryFormScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                ColorPicker(selected = state.color, letter = state.name, onSelect = viewModel::onColor)
+                PaletteColorPicker(selected = state.color, sample = state.name.trim().take(1).uppercase(), onSelect = viewModel::onColor)
             }
             PrimaryButton(stringResource(R.string.action_save), onClick = viewModel::save, enabled = state.canSave)
 
@@ -503,40 +492,4 @@ private fun ErrorText(violation: Violation) {
         else -> R.string.category_error_generic
     }
     Text(stringResource(res), style = MaterialTheme.typography.bodyMedium, color = GrosTheme.colors.warning)
-}
-
-/** Výber farby hlavnej kategórie zo 6 farieb palety; ukážka s prvým písmenom názvu. */
-@Composable
-private fun ColorPicker(selected: Int, letter: String, onSelect: (Int) -> Unit) {
-    val names = listOf(
-        R.string.color_green,
-        R.string.color_purple,
-        R.string.color_orange,
-        R.string.color_blue,
-        R.string.color_pink,
-        R.string.color_grey,
-    )
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        repeat(CategoryRules.COLOR_COUNT) { index ->
-            val color = GrosTheme.colors.category(index)
-            val isSelected = index == selected
-            val description = stringResource(names[index])
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(GrosShapes.cardSmall)
-                    .background(color.container)
-                    .then(if (isSelected) Modifier.border(2.dp, color.content, GrosShapes.cardSmall) else Modifier)
-                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(index) }
-                    .semantics { contentDescription = description },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isSelected) {
-                    GrosIcon(R.drawable.ic_check, null, tint = color.content)
-                } else {
-                    Text(letter.trim().take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = color.content)
-                }
-            }
-        }
-    }
 }

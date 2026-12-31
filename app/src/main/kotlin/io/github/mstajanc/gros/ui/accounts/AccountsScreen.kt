@@ -38,11 +38,13 @@ import io.github.mstajanc.gros.domain.MoneyFormatter
 import io.github.mstajanc.gros.domain.TotalBalance
 import io.github.mstajanc.gros.domain.TransactionFormRules
 import io.github.mstajanc.gros.domain.model.Account
+import io.github.mstajanc.gros.ui.common.AccountBadgeView
 import io.github.mstajanc.gros.ui.common.AmountText
 import io.github.mstajanc.gros.ui.common.CenteredContent
 import io.github.mstajanc.gros.ui.common.CircleIconButton
 import io.github.mstajanc.gros.ui.common.GrosCard
 import io.github.mstajanc.gros.ui.common.GrosIcon
+import io.github.mstajanc.gros.ui.common.ListItemLayout
 import io.github.mstajanc.gros.ui.common.ReorderableColumn
 import io.github.mstajanc.gros.ui.common.ScreenHeader
 import io.github.mstajanc.gros.ui.common.ScreenPadding
@@ -182,7 +184,8 @@ fun AccountsScreen(
                             .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        AccountBadgeView(balance.account.badge, size = 40.dp)
+                        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(
                                 balance.account.name,
                                 style = MaterialTheme.typography.titleMedium,
@@ -251,43 +254,53 @@ private fun AccountCard(
     val account = balance.account
     val included = account.includeInTotal
     val stateText = stringResource(if (included) R.string.accounts_in_total else R.string.accounts_out_of_total)
-    Row(
+    // Vedľa seba, kým na názov a sumu ostane aspoň štvrtina šírky; inak idú ovládacie prvky pod ne.
+    ListItemLayout(
         modifier = modifier
             .fillMaxWidth()
             .clip(GrosShapes.cardLarge)
             .background(MaterialTheme.colorScheme.surface)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(start = 4.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        handle()
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(account.name, style = MaterialTheme.typography.titleMedium)
-            AmountText(
-                MoneyFormatter.format(balance.balanceCents),
-                // Účty mimo súčtu sú stlmené.
-                color = if (included) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        CircleIconButton(
-            R.drawable.ic_pencil,
-            stringResource(R.string.accounts_edit, account.name),
-            onClick = onEdit,
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        )
-        Column(
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .clip(GrosShapes.cardSmall)
-                .clickable(role = Role.Switch) { onIncludeInTotal(!included) }
-                .semantics { stateDescription = stateText }
-                .padding(horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Switch(checked = included, onCheckedChange = null, colors = switchColors())
-            Text(stateText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+        minContentFraction = 0.26f,
+        leading = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                handle()
+                AccountBadgeView(account.badge, size = 40.dp)
+            }
+        },
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(account.name, style = MaterialTheme.typography.titleMedium)
+                AmountText(
+                    MoneyFormatter.format(balance.balanceCents),
+                    // Účty mimo súčtu sú stlmené.
+                    color = if (included) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircleIconButton(
+                    R.drawable.ic_pencil,
+                    stringResource(R.string.accounts_edit, account.name),
+                    onClick = onEdit,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                )
+                Column(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(GrosShapes.cardSmall)
+                        .clickable(role = Role.Switch) { onIncludeInTotal(!included) }
+                        .semantics { stateDescription = stateText }
+                        .padding(horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Switch(checked = included, onCheckedChange = null, colors = switchColors())
+                    Text(stateText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+    )
 }

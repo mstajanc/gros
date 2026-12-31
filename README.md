@@ -6,7 +6,7 @@ Appka nemá povolenie na internet, nemá konto, analytiku, reklamy ani hlásenie
 
 ## Čo vie
 
-- **Účty**: bežný, hotovosť, sporenie, investície a iný. Majú počiatočný stav, prepínač „V súčte“, opravu zostatku a archiváciu.
+- **Účty**: bežný, hotovosť, sporenie, investície a iný. Majú počiatočný stav, prepínač „V súčte“, opravu zostatku a archiváciu. Každý účet má farebný štítok a môže mať vlastný obrázok, napríklad logo banky.
 - **Transakcie**: výdavok, príjem a prevod medzi účtami.
   - Úprava všetkých polí.
   - Zmazanie s potvrdením a možnosťou Späť.

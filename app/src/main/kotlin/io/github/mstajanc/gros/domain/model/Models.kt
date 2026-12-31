@@ -10,6 +10,19 @@ enum class TransactionType { EXPENSE, INCOME, TRANSFER }
 
 enum class Frequency { WEEKLY, MONTHLY, YEARLY }
 
+/**
+ * Zmenšený obrázok účtu (napr. logo banky) ako zakódovaný súbor. Vlastná trieda, lebo polia bajtov
+ * sa inak porovnávajú podľa referencie, nie podľa obsahu.
+ */
+class AccountImage(val bytes: ByteArray) {
+    override fun equals(other: Any?) = other is AccountImage && bytes.contentEquals(other.bytes)
+    override fun hashCode() = bytes.contentHashCode()
+    override fun toString() = "AccountImage(${bytes.size} B)"
+}
+
+/** Podľa čoho sa účet spozná na prvý pohľad: 1 – 3 znaky, farba z palety kategórií a nepovinný obrázok. */
+data class AccountBadge(val text: String, val color: Int, val image: AccountImage? = null)
+
 data class Account(
     val id: Long = 0,
     val name: String,
@@ -18,6 +31,7 @@ data class Account(
     val includeInTotal: Boolean = true,
     val archived: Boolean = false,
     val sortOrder: Int = 0,
+    val badge: AccountBadge = AccountBadge(text = "", color = 0),
 )
 
 data class Category(

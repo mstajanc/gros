@@ -1,7 +1,9 @@
 package io.github.mstajanc.gros.domain.rules
 
+import io.github.mstajanc.gros.domain.AccountBadges
 import io.github.mstajanc.gros.domain.Money
 import io.github.mstajanc.gros.domain.model.Account
+import io.github.mstajanc.gros.domain.model.AccountBadge
 import io.github.mstajanc.gros.domain.model.Category
 import io.github.mstajanc.gros.domain.model.CategoryKind
 
@@ -60,6 +62,18 @@ object AccountRules {
     /** Počiatočný stav a oprava zostatku môžu byť záporné, v absolútnej hodnote najviac [Money.MAX_CENTS]. */
     fun validateEnteredBalance(cents: Long): Violation? =
         if (cents > Money.MAX_CENTS || cents < -Money.MAX_CENTS) Violation.AMOUNT_TOO_LARGE else null
+
+    /** Obrázok sa ukladá zmenšený (jednotky až desiatky kB); limit chráni databázu aj zálohu. */
+    const val MAX_IMAGE_BYTES = 256 * 1024
+
+    /** Štítok má 1 – 3 znaky a farbu z palety kategórií. */
+    fun validateBadge(badge: AccountBadge): Violation? = when {
+        badge.text.isBlank() || badge.text != badge.text.trim() -> Violation.BADGE_TEXT_INVALID
+        AccountBadges.length(badge.text) > AccountBadges.MAX_TEXT_LENGTH -> Violation.BADGE_TEXT_INVALID
+        badge.color !in 0 until CategoryRules.COLOR_COUNT -> Violation.COLOR_OUT_OF_RANGE
+        badge.image != null && badge.image.bytes.size !in 1..MAX_IMAGE_BYTES -> Violation.IMAGE_TOO_LARGE
+        else -> null
+    }
 
     /** Vždy musí ostať aspoň jeden aktívny účet. */
     fun canArchive(account: Account, activeAccountCount: Int): Violation? =

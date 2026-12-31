@@ -16,9 +16,14 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import io.github.mstajanc.gros.R
 import io.github.mstajanc.gros.data.settings.TextSize
+import io.github.mstajanc.gros.domain.model.Account
+import io.github.mstajanc.gros.domain.model.AccountBadge
+import io.github.mstajanc.gros.domain.model.AccountType
+import io.github.mstajanc.gros.ui.common.AccountFieldTile
 import io.github.mstajanc.gros.ui.common.CircleIconButton
 import io.github.mstajanc.gros.ui.common.FieldTile
 import io.github.mstajanc.gros.ui.common.FilterChip
+import io.github.mstajanc.gros.ui.common.PaletteColorPicker
 import io.github.mstajanc.gros.ui.common.PrimaryButton
 import io.github.mstajanc.gros.ui.common.ReorderableColumn
 import io.github.mstajanc.gros.ui.common.ScreenHeader
@@ -55,6 +60,8 @@ class AccessibilityTest {
             PrimaryButton("Uložiť", onClick = {})
             SecondaryButton("Zrušiť", onClick = {})
             SwitchRow(label = "Zámok", checked = true, onCheckedChange = {})
+            AccountFieldTile("Účet", Account(1, "Bežný účet", AccountType.CHECKING, 0, badge = AccountBadge("BÚ", 0)), onClick = {})
+            PaletteColorPicker(selected = 0, sample = "BÚ", onSelect = {})
             ReorderableColumn(
                 items = listOf(1L, 2L),
                 key = { it },
@@ -78,7 +85,7 @@ class AccessibilityTest {
         }
         val clickable = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick), useUnmergedTree = false)
             .fetchSemanticsNodes()
-        assertTrue("žiadne klikateľné prvky", clickable.size >= 9)
+        assertTrue("žiadne klikateľné prvky", clickable.size >= 16)
         val density = compose.density
         clickable.forEach { node ->
             val width = with(density) { node.size.width.toDp() }

@@ -42,6 +42,19 @@ class AppLockTest {
     }
 
     @Test
+    fun `longer limit ends with the picker even when the app never went to background`() {
+        lock.onEnabledChanged(true)
+        lock.unlock()
+
+        lock.beginExternalActivity()
+        lock.endExternalActivity()
+        lock.onBackground()
+        now += 60_000
+        lock.onForeground()
+        assertEquals(LockState.LOCKED, lock.state.value)
+    }
+
+    @Test
     fun `file picker has a longer limit than background`() {
         lock.onEnabledChanged(true)
         lock.unlock()

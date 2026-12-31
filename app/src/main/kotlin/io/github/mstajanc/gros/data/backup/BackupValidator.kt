@@ -4,6 +4,7 @@ import io.github.mstajanc.gros.domain.Money
 import io.github.mstajanc.gros.domain.model.CategoryKind
 import io.github.mstajanc.gros.domain.model.Frequency
 import io.github.mstajanc.gros.domain.model.TransactionType
+import io.github.mstajanc.gros.domain.rules.AccountRules
 import io.github.mstajanc.gros.domain.rules.CategoryRules
 import io.github.mstajanc.gros.domain.rules.RecurringRuleRules
 import java.time.LocalDate
@@ -47,6 +48,10 @@ object BackupValidator {
             if (it.name.isBlank()) return "účet bez názvu"
             if (it.name.length > MAX_NAME_LENGTH) return "účet: pridlhý názov"
             if (it.openingBalanceCents !in -Money.MAX_CENTS..Money.MAX_CENTS) return "počiatočný stav mimo rozsahu"
+            // Priveľký text sa ani nedekóduje; Base64 je o tretinu dlhší než obsah.
+            if (it.badgeImage != null && it.badgeImage.length > AccountRules.MAX_IMAGE_BYTES * 2) return "účet: priveľký obrázok"
+            val badge = it.badgeOrNull() ?: return "účet: nečitateľný obrázok"
+            if (AccountRules.validateBadge(badge) != null) return "účet: neplatný štítok"
         }
 
         // Kategórie: najviac dve úrovne, rodič existuje a má rovnaký druh, farba z palety.

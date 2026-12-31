@@ -40,9 +40,11 @@ import io.github.mstajanc.gros.domain.PluralForm
 import io.github.mstajanc.gros.domain.RuleStatus
 import io.github.mstajanc.gros.domain.SlovakDates
 import io.github.mstajanc.gros.domain.SlovakText
+import io.github.mstajanc.gros.domain.model.Account
 import io.github.mstajanc.gros.domain.model.Frequency
 import io.github.mstajanc.gros.domain.model.TransactionType
 import io.github.mstajanc.gros.domain.rules.RecurringRuleRules
+import io.github.mstajanc.gros.ui.common.AccountLine
 import io.github.mstajanc.gros.ui.common.AmountSheet
 import io.github.mstajanc.gros.ui.common.CenteredContent
 import io.github.mstajanc.gros.ui.common.ConfirmDialog
@@ -56,6 +58,8 @@ import io.github.mstajanc.gros.ui.common.SecondaryButton
 import io.github.mstajanc.gros.ui.common.SegmentedControl
 import io.github.mstajanc.gros.ui.common.SheetOption
 import io.github.mstajanc.gros.ui.common.TextFieldTile
+import io.github.mstajanc.gros.ui.common.accountOptions
+import io.github.mstajanc.gros.ui.common.accountParts
 import io.github.mstajanc.gros.ui.common.grosViewModel
 import io.github.mstajanc.gros.ui.theme.GrosShapes
 import io.github.mstajanc.gros.ui.theme.GrosTheme
@@ -130,19 +134,20 @@ fun RuleFormScreen(contentPadding: PaddingValues, onClose: () -> Unit) {
                     .padding(vertical = 4.dp),
             ) {
                 if (isTransfer) {
-                    FormRow(stringResource(R.string.form_from_account), state.accountName(draft.accountId).orEmpty()) {
+                    FormRow(stringResource(R.string.form_from_account), account = state.account(draft.accountId)) {
                         sheet = RuleSheet.ACCOUNT
                     }
                     FormRow(
                         stringResource(R.string.form_to_account),
-                        state.accountName(draft.toAccountId) ?: stringResource(R.string.form_to_account_pick),
+                        stringResource(R.string.form_to_account_pick),
+                        account = state.account(draft.toAccountId),
                     ) { sheet = RuleSheet.TO_ACCOUNT }
                 } else {
                     FormRow(
                         stringResource(R.string.rule_category),
                         state.categoryTitle(draft.categoryId) ?: stringResource(R.string.rule_category_pick),
                     ) { sheet = RuleSheet.CATEGORY }
-                    FormRow(stringResource(R.string.form_account), state.accountName(draft.accountId).orEmpty()) {
+                    FormRow(stringResource(R.string.form_account), account = state.account(draft.accountId)) {
                         sheet = RuleSheet.ACCOUNT
                     }
                 }
@@ -231,7 +236,7 @@ fun RuleFormScreen(contentPadding: PaddingValues, onClose: () -> Unit) {
 
         RuleSheet.ACCOUNT -> OptionSheet(
             title = stringResource(if (draft.type == TransactionType.TRANSFER) R.string.form_from_account else R.string.form_account),
-            options = state.activeAccounts.map { SheetOption(it.id, it.name) },
+            options = accountOptions(state.activeAccounts),
             selected = draft.accountId,
             onSelect = {
                 viewModel.onAccount(it)
@@ -242,7 +247,7 @@ fun RuleFormScreen(contentPadding: PaddingValues, onClose: () -> Unit) {
 
         RuleSheet.TO_ACCOUNT -> OptionSheet(
             title = stringResource(R.string.form_to_account),
-            options = state.activeAccounts.filter { it.id != draft.accountId }.map { SheetOption(it.id, it.name) },
+            options = accountOptions(state.activeAccounts.filter { it.id != draft.accountId }),
             selected = draft.toAccountId,
             onSelect = {
                 viewModel.onToAccount(it)
@@ -339,8 +344,10 @@ fun RuleFormScreen(contentPadding: PaddingValues, onClose: () -> Unit) {
 @Composable
 private fun FormRow(
     label: String,
-    value: String,
+    value: String = "",
     supporting: String? = null,
+    /** Účet sa ukáže namiesto [value], so svojím štítkom. */
+    account: Account? = null,
     divider: Boolean = true,
     onClick: () -> Unit,
 ) {
@@ -356,7 +363,11 @@ private fun FormRow(
         ) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text(value, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
+                if (account == null) {
+                    Text(value, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
+                } else {
+                    AccountLine(accountParts(account), MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
+                }
                 if (supporting != null) {
                     Text(
                         supporting,

@@ -3,6 +3,7 @@ package io.github.mstajanc.gros.data
 import io.github.mstajanc.gros.data.db.AccountEntity
 import io.github.mstajanc.gros.data.db.BudgetEntity
 import io.github.mstajanc.gros.data.db.CategoryEntity
+import io.github.mstajanc.gros.data.db.GrosDatabase
 import io.github.mstajanc.gros.data.db.TransactionEntity
 import io.github.mstajanc.gros.domain.model.AccountType
 import io.github.mstajanc.gros.domain.model.CategoryKind
@@ -31,6 +32,9 @@ class SchemaTest : DatabaseTest() {
             includeInTotal = true,
             archived = false,
             sortOrder = 0,
+            badgeText = "Ú",
+            badgeColor = 0,
+            badgeImage = null,
         ),
     )
 
@@ -121,8 +125,8 @@ class SchemaTest : DatabaseTest() {
     }
 
     @Test
-    fun `schema version 1 is exported with all five tables`() {
-        val schema = File("schemas/io.github.mstajanc.gros.data.db.GrosDatabase/1.json")
+    fun `every schema version is exported with all five tables`() = (1..GrosDatabase.VERSION).forEach { version ->
+        val schema = File("schemas/io.github.mstajanc.gros.data.db.GrosDatabase/$version.json")
         assertTrue(schema.isFile, "Chýba exportovaná schéma ${schema.absolutePath}")
         val json = schema.readText()
         for (table in listOf("accounts", "categories", "transactions", "recurring_rules", "budgets")) {

@@ -1,16 +1,18 @@
 package io.github.mstajanc.gros.data.db
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import io.github.mstajanc.gros.domain.model.AccountImage
 import io.github.mstajanc.gros.domain.model.AccountType
 import io.github.mstajanc.gros.domain.model.CategoryKind
 import io.github.mstajanc.gros.domain.model.Frequency
 import io.github.mstajanc.gros.domain.model.TransactionType
 import java.time.LocalDate
 
-// Schéma v1. Po M1 je zmrazená: každá zmena znamená novú verziu, migráciu a test (rozhodnutie B17).
+// Schéma v2 (v1 + štítok účtu). Každá zmena znamená novú verziu, migráciu a test (rozhodnutie B17).
 // Zostatky sa neukladajú; počítajú sa z transakcií.
 
 @Entity(tableName = "accounts")
@@ -22,6 +24,10 @@ data class AccountEntity(
     val includeInTotal: Boolean,
     val archived: Boolean,
     val sortOrder: Int,
+    /** Od v2. Predvolené hodnoty stĺpcov potrebuje migrácia; appka ich vždy zapíše. */
+    @ColumnInfo(defaultValue = "") val badgeText: String,
+    @ColumnInfo(defaultValue = "0") val badgeColor: Int,
+    val badgeImage: AccountImage?,
 )
 
 @Entity(

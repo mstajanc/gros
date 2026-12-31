@@ -4,6 +4,9 @@ import io.github.mstajanc.gros.data.backup.BackupError
 import io.github.mstajanc.gros.data.backup.BackupException
 import io.github.mstajanc.gros.data.backup.BackupRepository
 import io.github.mstajanc.gros.data.backup.BackupSummary
+import io.github.mstajanc.gros.domain.model.AccountBadge
+import io.github.mstajanc.gros.domain.model.AccountImage
+import io.github.mstajanc.gros.domain.model.AccountType
 import io.github.mstajanc.gros.domain.model.Frequency
 import io.github.mstajanc.gros.domain.model.RecurringRuleDraft
 import io.github.mstajanc.gros.domain.model.TransactionType
@@ -43,6 +46,7 @@ class BackupRepositoryTest : DatabaseTest() {
         val cash = account("Hotovosť", opening = -2_500, includeInTotal = false)
         val savings = account("Sporenie")
         accounts.archive(savings)
+        accounts.update(bank, "Bežný účet", AccountType.CHECKING, true, AccountBadge("TB", 3, AccountImage(byteArrayOf(1, -2, 3))))
         val food = expenseCategory("Potraviny", color = 0)
         val car = expenseCategory("Auto", color = 2)
         val fuel = expenseCategory("Tankovanie", parentId = car)

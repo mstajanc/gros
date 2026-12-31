@@ -112,7 +112,7 @@ data class RuleFormState(
     val activeAccounts: List<Account>
         get() = accounts.filter { !it.archived }.sortedWith(compareBy({ it.sortOrder }, { it.id }))
 
-    fun accountName(id: Long?): String? = accounts.firstOrNull { it.id == id }?.name
+    fun account(id: Long?): Account? = accounts.firstOrNull { it.id == id }
 
     /** „Auto · Tankovanie“ alebo „Auto“. */
     fun categoryTitle(id: Long?): String? {

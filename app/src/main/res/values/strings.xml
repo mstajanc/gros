@@ -42,6 +42,7 @@
     <string name="overview_income">Príjmy · %1$s</string>
     <string name="overview_expenses">Výdavky · %1$s</string>
     <string name="overview_accounts">Účty</string>
+    <string name="overview_all_accounts">Všetky účty</string>
     <string name="overview_manage">Spravovať</string>
     <string name="overview_recent">Posledné transakcie</string>
     <string name="overview_all">Všetky</string>
@@ -115,6 +116,13 @@
     <string name="account_new">Nový účet</string>
     <string name="account_edit">Úprava účtu</string>
     <string name="account_name">Názov</string>
+    <string name="account_badge">Štítok (1 – 3 znaky)</string>
+    <string name="account_badge_hint">Podľa štítka spoznáš účet na Prehľade aj pri transakciách. Prázdny sa doplní podľa názvu.</string>
+    <string name="account_image_pick">Vybrať obrázok</string>
+    <string name="account_image_change">Zmeniť obrázok</string>
+    <string name="account_image_remove">Odstrániť obrázok</string>
+    <string name="account_image_hint">Obrázok, napríklad logo banky, nahradí štítok na väčších miestach. Pri transakciách ostanú znaky a farba.</string>
+    <string name="account_image_error">Obrázok sa nepodarilo načítať. Skús iný, najlepšie PNG alebo JPG.</string>
     <string name="account_type">Typ</string>
     <string name="account_type_checking">Bežný účet</string>
     <string name="account_type_cash">Hotovosť</string>

@@ -2,14 +2,22 @@ package io.github.mstajanc.gros.data.db
 
 import io.github.mstajanc.gros.domain.AccountFlows
 import io.github.mstajanc.gros.domain.model.Account
+import io.github.mstajanc.gros.domain.model.AccountBadge
 import io.github.mstajanc.gros.domain.model.Budget
 import io.github.mstajanc.gros.domain.model.Category
 import io.github.mstajanc.gros.domain.model.RecurringRule
 import io.github.mstajanc.gros.domain.model.Transaction
 
-fun AccountEntity.toDomain() = Account(id, name, type, openingBalanceCents, includeInTotal, archived, sortOrder)
-
-fun Account.toEntity() = AccountEntity(id, name, type, openingBalanceCents, includeInTotal, archived, sortOrder)
+fun AccountEntity.toDomain() = Account(
+    id = id,
+    name = name,
+    type = type,
+    openingBalanceCents = openingBalanceCents,
+    includeInTotal = includeInTotal,
+    archived = archived,
+    sortOrder = sortOrder,
+    badge = AccountBadge(badgeText, badgeColor, badgeImage),
+)
 
 fun CategoryEntity.toDomain() = Category(id, parentId, name, kind, color, archived, sortOrder)
 

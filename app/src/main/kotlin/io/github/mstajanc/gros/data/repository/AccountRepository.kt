@@ -4,10 +4,12 @@ import androidx.room3.withWriteTransaction
 import io.github.mstajanc.gros.data.db.AccountEntity
 import io.github.mstajanc.gros.data.db.GrosDatabase
 import io.github.mstajanc.gros.data.db.toDomain
+import io.github.mstajanc.gros.domain.AccountBadges
 import io.github.mstajanc.gros.domain.AccountBalance
 import io.github.mstajanc.gros.domain.BalanceCalculator
 import io.github.mstajanc.gros.domain.TotalBalance
 import io.github.mstajanc.gros.domain.model.Account
+import io.github.mstajanc.gros.domain.model.AccountBadge
 import io.github.mstajanc.gros.domain.model.AccountType
 import io.github.mstajanc.gros.domain.rules.AccountRules
 import io.github.mstajanc.gros.domain.rules.InvariantViolationException
@@ -50,14 +52,18 @@ class AccountRepository(private val db: GrosDatabase) {
     suspend fun isReferenced(id: Long): Boolean =
         transactions.countByAccount(id) > 0 || rules.countByAccount(id) > 0
 
+    /** Bez [badge] dostane účet automatický štítok podľa názvu a voľnej farby. */
     suspend fun create(
         name: String,
         type: AccountType,
         openingBalanceCents: Long,
         includeInTotal: Boolean = true,
+        badge: AccountBadge? = null,
     ): Long = db.withWriteTransaction {
         AccountRules.validateName(name).throwIfViolated()
         AccountRules.validateEnteredBalance(openingBalanceCents).throwIfViolated()
+        val look = badge ?: AccountBadges.default(name, type, accounts.getAll().map { it.toDomain().badge })
+        AccountRules.validateBadge(look).throwIfViolated()
         accounts.insert(
             AccountEntity(
                 name = name.trim(),
@@ -66,16 +72,33 @@ class AccountRepository(private val db: GrosDatabase) {
                 includeInTotal = includeInTotal,
                 archived = false,
                 sortOrder = accounts.maxSortOrder() + 1,
+                badgeText = look.text,
+                badgeColor = look.color,
+                badgeImage = look.image,
             ),
         )
     }
 
-    /** Úprava názvu, typu a prepínača „V súčte“. Počiatočný stav mení len [correctBalance]. */
-    suspend fun update(id: Long, name: String, type: AccountType, includeInTotal: Boolean) {
+    /**
+     * Úprava názvu, typu, prepínača „V súčte“ a štítka (bez [badge] ostane pôvodný).
+     * Počiatočný stav mení len [correctBalance].
+     */
+    suspend fun update(id: Long, name: String, type: AccountType, includeInTotal: Boolean, badge: AccountBadge? = null) {
         db.withWriteTransaction {
             val existing = require(id)
             AccountRules.validateName(name).throwIfViolated()
-            accounts.update(existing.copy(name = name.trim(), type = type, includeInTotal = includeInTotal))
+            val look = badge ?: existing.toDomain().badge
+            AccountRules.validateBadge(look).throwIfViolated()
+            accounts.update(
+                existing.copy(
+                    name = name.trim(),
+                    type = type,
+                    includeInTotal = includeInTotal,
+                    badgeText = look.text,
+                    badgeColor = look.color,
+                    badgeImage = look.image,
+                ),
+            )
         }
     }
 

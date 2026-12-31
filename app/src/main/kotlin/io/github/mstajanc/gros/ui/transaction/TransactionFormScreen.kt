@@ -52,6 +52,7 @@ import io.github.mstajanc.gros.R
 import io.github.mstajanc.gros.domain.RelativeDay
 import io.github.mstajanc.gros.domain.SlovakDates
 import io.github.mstajanc.gros.domain.model.TransactionType
+import io.github.mstajanc.gros.ui.common.AccountFieldTile
 import io.github.mstajanc.gros.ui.common.AmountKeypad
 import io.github.mstajanc.gros.ui.common.AmountText
 import io.github.mstajanc.gros.ui.common.CenteredContent
@@ -65,6 +66,7 @@ import io.github.mstajanc.gros.ui.common.ScreenPadding
 import io.github.mstajanc.gros.ui.common.SecondaryButton
 import io.github.mstajanc.gros.ui.common.SegmentedControl
 import io.github.mstajanc.gros.ui.common.SheetOption
+import io.github.mstajanc.gros.ui.common.accountOptions
 import io.github.mstajanc.gros.ui.common.grosViewModel
 import io.github.mstajanc.gros.ui.common.outlined
 import io.github.mstajanc.gros.ui.theme.GrosShapes
@@ -175,7 +177,7 @@ fun TransactionFormScreen(onClose: () -> Unit, onDuplicate: () -> Unit) {
                     title = stringResource(
                         if (selection.type == TransactionType.TRANSFER) R.string.form_from_account else R.string.form_account,
                     ),
-                    options = state.selectableAccounts.map { SheetOption(it.id, it.name) },
+                    options = accountOptions(state.selectableAccounts),
                     selected = selection.accountId,
                     onSelect = {
                         viewModel.onAccount(it)
@@ -186,9 +188,7 @@ fun TransactionFormScreen(onClose: () -> Unit, onDuplicate: () -> Unit) {
 
                 Picker.TO_ACCOUNT -> OptionSheet(
                     title = stringResource(R.string.form_to_account),
-                    options = state.selectableAccounts
-                        .filter { it.id != selection.accountId }
-                        .map { SheetOption(it.id, it.name) },
+                    options = accountOptions(state.selectableAccounts.filter { it.id != selection.accountId }),
                     selected = selection.toAccountId,
                     onSelect = {
                         viewModel.onToAccount(it)
@@ -276,9 +276,10 @@ private fun ColumnScope.FormFields(
     }
 
     if (isTransfer) {
-        FieldTile(
+        AccountFieldTile(
             label = stringResource(R.string.form_to_account),
-            value = state.accountName(selection.toAccountId) ?: stringResource(R.string.form_to_account_pick),
+            account = state.account(selection.toAccountId),
+            placeholder = stringResource(R.string.form_to_account_pick),
             onClick = { onPick(Picker.TO_ACCOUNT) },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -299,9 +300,9 @@ private fun ColumnScope.FormFields(
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FieldTile(
+        AccountFieldTile(
             label = stringResource(if (isTransfer) R.string.form_from_account else R.string.form_account),
-            value = state.accountName(selection.accountId).orEmpty(),
+            account = state.account(selection.accountId),
             onClick = { onPick(Picker.ACCOUNT) },
             modifier = Modifier.weight(1f),
         )

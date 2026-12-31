@@ -36,18 +36,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mstajanc.gros.R
-import io.github.mstajanc.gros.domain.DayGroup
 import io.github.mstajanc.gros.domain.MoneyFormatter
 import io.github.mstajanc.gros.domain.Period
-import io.github.mstajanc.gros.domain.RelativeDay
 import io.github.mstajanc.gros.domain.SignDisplay
 import io.github.mstajanc.gros.domain.SlovakDates
 import io.github.mstajanc.gros.domain.model.Category
@@ -66,6 +62,7 @@ import io.github.mstajanc.gros.ui.common.ScreenHeader
 import io.github.mstajanc.gros.ui.common.ScreenPadding
 import io.github.mstajanc.gros.ui.common.SheetOption
 import io.github.mstajanc.gros.ui.common.AdaptiveRow
+import io.github.mstajanc.gros.ui.common.DayHeader
 import io.github.mstajanc.gros.ui.common.SummaryTile
 import io.github.mstajanc.gros.ui.common.TransactionRow
 import io.github.mstajanc.gros.ui.common.grosViewModel
@@ -156,7 +153,19 @@ fun TransactionsScreen(onEdit: (Long) -> Unit, contentPadding: PaddingValues, on
                         }
                     } else {
                         state.groups.forEach { group ->
-                            item(key = "day-${group.date}") { DayHeader(group, state) }
+                            item(key = "day-${group.date}") {
+                                DayHeader(group.date, state.today) {
+                                    AmountText(
+                                        MoneyFormatter.format(group.netCents, SignDisplay.ALWAYS),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (group.netCents > 0) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                }
+                            }
                             items(group.transactions, key = { it.id }) { transaction ->
                                 SwipeRow(transaction, state, RowStyle.LIST, onEdit, requestDelete)
                             }
@@ -191,6 +200,7 @@ fun TransactionsScreen(onEdit: (Long) -> Unit, contentPadding: PaddingValues, on
                             it.id,
                             it.name,
                             if (it.archived) stringResource(R.string.label_archived) else null,
+                            badge = it.badge,
                         )
                     },
             selected = state.filter.accountId,
@@ -335,32 +345,6 @@ private fun Summary(state: TransactionsState) {
     }
 }
 
-@Composable
-private fun DayHeader(group: DayGroup, state: TransactionsState) {
-    val label = when (SlovakDates.relativeDay(group.date, state.today)) {
-        RelativeDay.TODAY -> stringResource(R.string.day_today)
-        RelativeDay.YESTERDAY -> stringResource(R.string.day_yesterday)
-        RelativeDay.OTHER -> SlovakDates.weekdayDate(group.date, state.today)
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding).padding(top = 14.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        AmountText(
-            MoneyFormatter.format(group.netCents, SignDisplay.ALWAYS),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (group.netCents > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 /** Riadok, ktorý sa potiahnutím zmaže; Späť je v snackbare. */
 @Composable
 private fun SwipeRow(
@@ -401,7 +385,6 @@ private fun SwipeRow(
             transaction = transaction,
             lookup = state.lookup,
             style = style,
-            today = state.today,
             accountFilterId = state.filter.accountId,
             onClick = { onEdit(transaction.id) },
             modifier = Modifier.background(MaterialTheme.colorScheme.background),

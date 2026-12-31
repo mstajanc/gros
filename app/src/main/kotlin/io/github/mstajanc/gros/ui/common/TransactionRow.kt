@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.mstajanc.gros.R
 import io.github.mstajanc.gros.domain.MoneyFormatter
@@ -37,6 +39,10 @@ data class Lookup(
 ) {
     fun accountName(id: Long?): String = accounts[id]?.name.orEmpty()
 
+    /** Účet so štítkom, pri prevode „odkiaľ → kam“. */
+    fun accountParts(accountId: Long, toAccountId: Long?): List<LinePart> =
+        accountParts(accounts[accountId], accounts[toAccountId])
+
     /** Hlavná kategória danej kategórie; určuje písmeno a farbu ikony. */
     fun mainCategory(id: Long?): Category? {
         val category = categories[id] ?: return null
@@ -57,22 +63,34 @@ data class Lookup(
 }
 
 enum class RowStyle {
-    /** Prehľad: „Dnes · Bežný účet“. */
-    OVERVIEW,
-
-    /** Zoznam po dňoch: „Bežný účet · poznámka · opakovaná“. */
+    /** Zoznam po dňoch (Prehľad aj Transakcie): „[BÚ] Bežný účet · poznámka · opakovaná“. */
     LIST,
 
     /** Hľadanie: titulkom je poznámka, pod ňou „8. 11. 2026 · Ostatné · Bežný účet“. */
     SEARCH,
 }
 
-/** „Dnes“, „Včera“ alebo krátky dátum. */
+/** Hlavička dňa: „Dnes“, „Včera“ alebo „Štvrtok 12. 11.“; [trailing] je nepovinný súčet dňa vpravo. */
 @Composable
-fun dayLabel(date: LocalDate, today: LocalDate): String = when (SlovakDates.relativeDay(date, today)) {
-    RelativeDay.TODAY -> stringResource(R.string.day_today)
-    RelativeDay.YESTERDAY -> stringResource(R.string.day_yesterday)
-    RelativeDay.OTHER -> SlovakDates.shortDate(date, today)
+fun DayHeader(date: LocalDate, today: LocalDate, trailing: @Composable () -> Unit = {}) {
+    val label = when (SlovakDates.relativeDay(date, today)) {
+        RelativeDay.TODAY -> stringResource(R.string.day_today)
+        RelativeDay.YESTERDAY -> stringResource(R.string.day_yesterday)
+        RelativeDay.OTHER -> SlovakDates.weekdayDate(date, today)
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding).padding(top = 14.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        trailing()
+    }
 }
 
 @Composable
@@ -84,30 +102,25 @@ fun TransactionRow(
     transaction: Transaction,
     lookup: Lookup,
     style: RowStyle,
-    today: LocalDate,
     accountFilterId: Long?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isTransfer = transaction.type == TransactionType.TRANSFER
     val categoryTitle = if (isTransfer) stringResource(R.string.transfer) else lookup.categoryTitle(transaction.categoryId)
-    val accountText = if (isTransfer) {
-        "${lookup.accountName(transaction.accountId)} → ${lookup.accountName(transaction.toAccountId)}"
-    } else {
-        lookup.accountName(transaction.accountId)
-    }
+    val account = lookup.accountParts(transaction.accountId, transaction.toAccountId)
     val separator = " · "
 
     val title = if (style == RowStyle.SEARCH) transaction.note ?: categoryTitle else categoryTitle
     val subtitle = when (style) {
-        RowStyle.OVERVIEW -> dayLabel(transaction.date, today) + separator + accountText
-        RowStyle.LIST -> listOfNotNull(
-            accountText,
+        RowStyle.LIST -> account + listOfNotNull(
             transaction.note,
             if (transaction.recurringRuleId != null) stringResource(R.string.label_recurring) else null,
-        ).joinToString(separator)
+        ).map { LinePart.Plain(separator + it) }
 
-        RowStyle.SEARCH -> listOf(SlovakDates.fullDate(transaction.date), categoryTitle, accountText).joinToString(separator)
+        RowStyle.SEARCH -> listOf(
+            LinePart.Plain(SlovakDates.fullDate(transaction.date) + separator + categoryTitle + separator),
+        ) + account
     }
 
     val amount = TransactionList.displayAmount(transaction, accountFilterId)
@@ -136,7 +149,7 @@ fun TransactionRow(
         content = {
             Column {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AccountLine(subtitle, MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         trailing = { AmountText(MoneyFormatter.format(amount.cents, amount.sign), color = amountColor) },

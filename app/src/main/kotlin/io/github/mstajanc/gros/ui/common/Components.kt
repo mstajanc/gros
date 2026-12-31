@@ -48,6 +48,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.mstajanc.gros.R
+import io.github.mstajanc.gros.domain.model.Account
+import io.github.mstajanc.gros.domain.model.AccountBadge
 import io.github.mstajanc.gros.ui.theme.CategoryColor
 import io.github.mstajanc.gros.ui.theme.GrosShapes
 import io.github.mstajanc.gros.ui.theme.GrosTheme
@@ -221,7 +223,19 @@ fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
 
 /** Dlaždica s popisom a hodnotou, na ktorú sa dá ťuknúť (Účet, Dátum). */
 @Composable
-fun FieldTile(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun FieldTile(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    FieldTile(label, onClick, modifier) { Text(value, style = MaterialTheme.typography.titleMedium) }
+
+/** Výber účtu: pred názvom je štítok účtu; bez účtu sa ukáže [placeholder]. */
+@Composable
+fun AccountFieldTile(label: String, account: Account?, onClick: () -> Unit, modifier: Modifier = Modifier, placeholder: String = "") =
+    FieldTile(label, onClick, modifier) {
+        val style = MaterialTheme.typography.titleMedium
+        if (account == null) Text(placeholder, style = style) else AccountLine(accountParts(account), style)
+    }
+
+@Composable
+private fun FieldTile(label: String, onClick: () -> Unit, modifier: Modifier, value: @Composable () -> Unit) {
     Column(
         modifier = modifier
             .heightIn(min = 56.dp)
@@ -232,7 +246,7 @@ fun FieldTile(label: String, value: String, onClick: () -> Unit, modifier: Modif
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium)
+        value()
     }
 }
 
@@ -320,8 +334,14 @@ fun SummaryTile(
     }
 }
 
-/** Voľba v [OptionSheet]; [indent] odsadí podkategóriu pod jej hlavnou kategóriou. */
-data class SheetOption<T>(val value: T, val label: String, val supporting: String? = null, val indent: Boolean = false)
+/** Voľba v [OptionSheet]; [indent] odsadí podkategóriu pod jej hlavnou kategóriou, [badge] je štítok účtu. */
+data class SheetOption<T>(
+    val value: T,
+    val label: String,
+    val supporting: String? = null,
+    val indent: Boolean = false,
+    val badge: AccountBadge? = null,
+)
 
 /** Spodný panel s výberom jednej položky. */
 @Composable
@@ -360,7 +380,9 @@ fun <T> OptionSheet(
                         .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option.value) }
                         .padding(start = if (option.indent) 32.dp else 8.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (option.badge != null) AccountBadgeView(option.badge, size = 36.dp)
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             option.label,

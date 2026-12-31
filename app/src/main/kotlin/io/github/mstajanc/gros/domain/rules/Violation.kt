@@ -28,6 +28,8 @@ enum class Violation {
     // Účty
     LAST_ACTIVE_ACCOUNT,
     ACCOUNT_IN_USE,
+    BADGE_TEXT_INVALID,
+    IMAGE_TOO_LARGE,
 
     // Kategórie
     PARENT_NOT_FOUND,

@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -28,7 +27,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +41,7 @@ import io.github.mstajanc.gros.domain.SignDisplay
 import io.github.mstajanc.gros.domain.SlovakDates
 import io.github.mstajanc.gros.domain.model.RecurringRule
 import io.github.mstajanc.gros.domain.model.TransactionType
+import io.github.mstajanc.gros.ui.common.AccountLine
 import io.github.mstajanc.gros.ui.common.AmountText
 import io.github.mstajanc.gros.ui.common.CategoryBadge
 import io.github.mstajanc.gros.ui.common.CenteredContent
@@ -52,6 +51,7 @@ import io.github.mstajanc.gros.ui.common.ScreenPadding
 import io.github.mstajanc.gros.ui.common.SecondaryButton
 import io.github.mstajanc.gros.ui.common.SegmentedControl
 import io.github.mstajanc.gros.ui.common.AdaptiveRow
+import io.github.mstajanc.gros.ui.common.LinePart
 import io.github.mstajanc.gros.ui.common.SummaryTile
 import io.github.mstajanc.gros.ui.common.TransferBadge
 import io.github.mstajanc.gros.ui.common.categoryColor
@@ -195,11 +195,6 @@ private fun categoryPath(lookup: Lookup, categoryId: Long?): String? {
 private fun RuleCard(rule: RecurringRule, status: RuleStatus, state: PlanState, onClick: () -> Unit) {
     val lookup = state.lookup
     val isTransfer = rule.type == TransactionType.TRANSFER
-    val accountText = if (isTransfer) {
-        "${lookup.accountName(rule.accountId)} → ${lookup.accountName(rule.toAccountId)}"
-    } else {
-        lookup.accountName(rule.accountId)
-    }
     val amount = when (rule.type) {
         TransactionType.EXPENSE -> MoneyFormatter.format(-rule.amountCents)
         TransactionType.INCOME -> MoneyFormatter.format(rule.amountCents, SignDisplay.ALWAYS)
@@ -232,7 +227,7 @@ private fun RuleCard(rule: RecurringRule, status: RuleStatus, state: PlanState, 
                 CategoryBadge(lookup.mainCategory(rule.categoryId)?.name.orEmpty(), categoryColor(lookup, rule.categoryId))
             }
         },
-        content = { RuleTexts(rule, lookup, isTransfer, accountText, dimmed) },
+        content = { RuleTexts(rule, lookup, isTransfer, dimmed) },
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
                 AmountText(amount, color = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else amountColor)
@@ -243,7 +238,7 @@ private fun RuleCard(rule: RecurringRule, status: RuleStatus, state: PlanState, 
 }
 
 @Composable
-private fun RuleTexts(rule: RecurringRule, lookup: Lookup, isTransfer: Boolean, accountText: String, dimmed: Boolean) {
+private fun RuleTexts(rule: RecurringRule, lookup: Lookup, isTransfer: Boolean, dimmed: Boolean) {
     Column {
         Text(
             rule.name,
@@ -252,16 +247,15 @@ private fun RuleTexts(rule: RecurringRule, lookup: Lookup, isTransfer: Boolean, 
         )
         // Kategória vpredu, aby sa platby s rovnakým písmenom v ikone dali rozlíšiť (F3);
         // riadok sa nezalamuje, dlhý text skončí „…“.
-        Text(
-            listOfNotNull(
-                if (isTransfer) null else categoryPath(lookup, rule.categoryId),
-                repeatShort(rule.frequency, rule.interval),
-                accountText,
-            ).joinToString(" · "),
+        val prefix = listOfNotNull(
+            if (isTransfer) null else categoryPath(lookup, rule.categoryId),
+            repeatShort(rule.frequency, rule.interval),
+        ).joinToString("") { "$it · " }
+        AccountLine(
+            listOf(LinePart.Plain(prefix)) + lookup.accountParts(rule.accountId, rule.toAccountId),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

@@ -83,7 +83,7 @@ data class TransactionFormState(
             .filter { !it.archived || it.id == selection?.accountId || it.id == selection?.toAccountId }
             .sortedWith(compareBy({ it.sortOrder }, { it.id }))
 
-    fun accountName(id: Long?): String? = accounts.firstOrNull { it.id == id }?.name
+    fun account(id: Long?): Account? = accounts.firstOrNull { it.id == id }
 }
 
 sealed interface FormEvent {

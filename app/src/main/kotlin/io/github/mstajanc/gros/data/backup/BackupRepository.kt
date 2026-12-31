@@ -9,8 +9,11 @@ import io.github.mstajanc.gros.data.db.GrosDatabase
 import io.github.mstajanc.gros.data.db.RecurringRuleEntity
 import io.github.mstajanc.gros.data.db.TransactionEntity
 import io.github.mstajanc.gros.domain.NoteNormalizer
+import io.github.mstajanc.gros.domain.model.AccountBadge
+import io.github.mstajanc.gros.domain.model.AccountImage
 import java.time.Clock
 import java.time.LocalDate
+import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -72,8 +75,38 @@ class BackupRepository(private val db: GrosDatabase, private val clock: Clock) {
     }
 }
 
-private fun AccountEntity.toBackup() = BackupAccount(id, name, type, openingBalanceCents, includeInTotal, archived, sortOrder)
-private fun BackupAccount.toEntity() = AccountEntity(id, name, type, openingBalanceCents, includeInTotal, archived, sortOrder)
+private fun AccountEntity.toBackup() = BackupAccount(
+    id = id,
+    name = name,
+    type = type,
+    openingBalanceCents = openingBalanceCents,
+    includeInTotal = includeInTotal,
+    archived = archived,
+    sortOrder = sortOrder,
+    badgeText = badgeText,
+    badgeColor = badgeColor,
+    badgeImage = badgeImage?.let { Base64.getEncoder().encodeToString(it.bytes) },
+)
+
+private fun BackupAccount.toEntity() = AccountEntity(
+    id = id,
+    name = name,
+    type = type,
+    openingBalanceCents = openingBalanceCents,
+    includeInTotal = includeInTotal,
+    archived = archived,
+    sortOrder = sortOrder,
+    badgeText = badgeText,
+    badgeColor = badgeColor,
+    badgeImage = badgeImage?.let { AccountImage(Base64.getDecoder().decode(it)) },
+)
+
+/** Štítok zo zálohy; `null`, ak obrázok nie je platný Base64. */
+internal fun BackupAccount.badgeOrNull(): AccountBadge? = try {
+    AccountBadge(badgeText, badgeColor, badgeImage?.let { AccountImage(Base64.getDecoder().decode(it)) })
+} catch (_: IllegalArgumentException) {
+    null
+}
 
 private fun CategoryEntity.toBackup() = BackupCategory(id, parentId, name, kind, color, archived, sortOrder)
 private fun BackupCategory.toEntity() = CategoryEntity(id, parentId, name, kind, color, archived, sortOrder)

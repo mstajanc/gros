@@ -48,8 +48,8 @@ android {
         minSdk = 34
         targetSdk = 37
         // Pri každom vydaní (GitHub Release pre Obtainium) sa versionCode zvýši.
-        versionCode = 11
-        versionName = "1.0.3"
+        versionCode = 12
+        versionName = "1.1.0"
     }
 
     signingConfigs {

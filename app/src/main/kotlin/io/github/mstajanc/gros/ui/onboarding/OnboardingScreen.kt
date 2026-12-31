@@ -47,6 +47,7 @@ import io.github.mstajanc.gros.data.repository.InitialCategory
 import io.github.mstajanc.gros.domain.MoneyFormatter
 import io.github.mstajanc.gros.domain.model.AccountType
 import io.github.mstajanc.gros.domain.model.CategoryKind
+import io.github.mstajanc.gros.domain.rules.AccountRules
 import io.github.mstajanc.gros.domain.rules.InvariantViolationException
 import io.github.mstajanc.gros.ui.accounts.labelRes
 import io.github.mstajanc.gros.ui.common.AmountSheet
@@ -275,6 +276,7 @@ private fun ColumnScope.AccountsStep(state: OnboardingState, viewModel: Onboardi
                 stringResource(R.string.account_name),
                 account.name,
                 onValueChange = { name -> viewModel.updateAccount(account.key) { it.copy(name = name) } },
+                maxLength = AccountRules.MAX_NAME_LENGTH,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FieldTile(

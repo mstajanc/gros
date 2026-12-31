@@ -6,6 +6,7 @@ import io.github.mstajanc.gros.domain.model.Frequency
 import io.github.mstajanc.gros.domain.model.TransactionType
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
+import java.util.Base64
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.test.assertEquals
@@ -20,10 +21,10 @@ class BackupContentTest {
     private val today = LocalDate.of(2026, 12, 26)
 
     private val valid = BackupData(
-        schemaVersion = 1,
+        schemaVersion = 2,
         accounts = listOf(
-            BackupAccount(1, "Bežný účet", AccountType.CHECKING, 120_000, true, false, 0),
-            BackupAccount(2, "Hotovosť", AccountType.CASH, 5_000, true, false, 1),
+            BackupAccount(1, "Bežný účet", AccountType.CHECKING, 120_000, true, false, 0, "BÚ", 0, "AQID"),
+            BackupAccount(2, "Hotovosť", AccountType.CASH, 5_000, true, false, 1, "€", 1),
         ),
         categories = listOf(
             BackupCategory(10, null, "Auto", CategoryKind.EXPENSE, 2, false, 0),
@@ -55,13 +56,41 @@ class BackupContentTest {
 
     @Test
     fun `codec round trips all tables`() {
-        assertEquals(valid, BackupCodec.decode(BackupCodec.encode(valid), currentSchemaVersion = 1))
+        assertEquals(valid, BackupCodec.decode(BackupCodec.encode(valid), currentSchemaVersion = 2))
     }
 
     @Test
     fun `newer schema version is rejected`() {
-        val newer = BackupCodec.encode(valid.copy(schemaVersion = 2))
-        assertError(BackupError.NEWER_SCHEMA) { BackupCodec.decode(newer, currentSchemaVersion = 1) }
+        val newer = BackupCodec.encode(valid.copy(schemaVersion = 3))
+        assertError(BackupError.NEWER_SCHEMA) { BackupCodec.decode(newer, currentSchemaVersion = 2) }
+    }
+
+    @Test
+    fun `version 1 backup is migrated and accounts get badges`() {
+        // Presný tvar zálohy z verzie 1.0.3, bez polí štítka.
+        val old = """{"schemaVersion":1,"accounts":[
+            {"id":2,"name":"Hotovosť","type":"CASH","openingBalanceCents":5000,"includeInTotal":true,"archived":false,"sortOrder":1},
+            {"id":1,"name":"Bežný účet","type":"CHECKING","openingBalanceCents":120000,"includeInTotal":true,"archived":false,"sortOrder":0}],
+            "categories":[
+            {"id":10,"parentId":null,"name":"Auto","kind":"EXPENSE","color":2,"archived":false,"sortOrder":0},
+            {"id":20,"parentId":null,"name":"Výplata","kind":"INCOME","color":0,"archived":false,"sortOrder":0}],
+            "transactions":[],"recurringRules":[],"budgets":[]}"""
+        val data = BackupCodec.decode(gzip(old), currentSchemaVersion = 2)
+        assertEquals(2, data.schemaVersion)
+        assertEquals(listOf("BÚ" to 0, "€" to 1), data.accounts.sortedBy { it.id }.map { it.badgeText to it.badgeColor })
+        assertNull(BackupValidator.problem(data, today))
+    }
+
+    @Test
+    fun `invalid account badges are rejected`() {
+        fun badge(change: (BackupAccount) -> BackupAccount) = invalid(valid.copy(accounts = valid.accounts.map(change)))
+        badge { it.copy(badgeText = "") }
+        badge { it.copy(badgeText = "DLHÝ") }
+        badge { it.copy(badgeColor = 6) }
+        badge { it.copy(badgeImage = "toto nie je Base64!") }
+        badge { it.copy(badgeImage = "") }
+        badge { it.copy(badgeImage = "A".repeat(1_000_000)) }
+        badge { it.copy(badgeImage = Base64.getEncoder().encodeToString(ByteArray(300_000))) }
     }
 
     @Test
@@ -126,8 +155,8 @@ class BackupContentTest {
     fun `decompressed content is limited`() {
         val bytes = BackupCodec.encode(valid)
         val size = GZIPInputStream(bytes.inputStream()).readBytes().size
-        assertEquals(valid, BackupCodec.decode(bytes, 1, maxJsonBytes = size))
-        assertError(BackupError.INVALID_CONTENT) { BackupCodec.decode(bytes, 1, maxJsonBytes = size - 1) }
+        assertEquals(valid, BackupCodec.decode(bytes, 2, maxJsonBytes = size))
+        assertError(BackupError.INVALID_CONTENT) { BackupCodec.decode(bytes, 2, maxJsonBytes = size - 1) }
     }
 
     @Test
